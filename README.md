@@ -21,6 +21,8 @@ The wizard asks where your repos live, which ones are open-source cores or share
 | `python3 setup.py --uninstall` | remove hooks and autostart; keeps the config |
 | `python3 collector.py` | start by hand: http://localhost:7777, full screen for a wall tablet: `/?tv` |
 
+To look at the map before pointing it at your own repos, open `http://localhost:7777/?demo`: it shows invented sample data. The interface follows the browser language (German or English); force one with `?lang=de` or `?lang=en`.
+
 Needs `git` and `curl`. Optional: `gh` (logged in) for CI status and for suggesting public repos, `docker` for containers on the quay.
 
 ## What you see

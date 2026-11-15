@@ -243,8 +243,8 @@ def scan_images():
                     refs.setdefault(g, set()).add(rid)
         dfs = [l for l in git(path, "ls-files").splitlines() if l.rsplit("/", 1)[-1].startswith("Dockerfile")]
         if dfs and not found:
-            dockerfile_only.append({"repo": rid, "tag": "nur Dockerfile", "dockerfiles": len(dfs),
-                                    "source": [rid], "host": "lokal", "size": "", "created": ""})
+            dockerfile_only.append({"repo": rid, "tag": "Dockerfile", "dockerfiles": len(dfs),
+                                    "source": [rid], "host": "local", "size": "", "created": ""})
     images = []
     for ref, src in sorted(refs.items()):
         info = {"tags": 0, "tag": None, "bytes": None}
@@ -256,7 +256,7 @@ def scan_images():
             continue  # Verweis ohne veröffentlichtes Image (z. B. Beispiel in einer Doku)
         mb = (info["bytes"] or 0) / 1e6
         images.append({"repo": ref.split("/", 2)[2], "ref": ref, "tag": info["tag"], "tags": info["tags"],
-                       "size": f"{mb:.0f}MB" if info["bytes"] else "", "created": f"{info['tags']} Versionen",
+                       "size": f"{mb:.0f}MB" if info["bytes"] else "", "created": "",
                        "source": sorted(src), "host": "ghcr.io"})
     with LOCK:
         STATE["images"] = images + dockerfile_only
