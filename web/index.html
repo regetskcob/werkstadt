@@ -72,39 +72,55 @@ function tree(c,x,y,r){c.fillStyle='rgba(0,0,0,.2)';c.beginPath();c.arc(x+r*.35,
 // ---------- Layout ----------
 function layout(){
   DPR=window.devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;
-  const repos=visibleRepos();
-  const need=repos.reduce((a,r)=>a+(r.tier=='gross'?4:r.tier=='stadt'?2:1),0)+3;
-  for(T=30;T>=12;T--){cols=Math.floor(W/T);rows=Math.floor(H/T);
-    const aw=cols-8,ah=rows-6-9;G.nc=Math.floor((aw-1)/(B+1));G.nr=Math.floor((ah-1)/(B+1));
-    if(G.nc>=3&&G.nr>=2&&G.nc*G.nr>=need)break}
+  const repos=visibleRepos(),inner=repos.filter(r=>['gross','stadt','werk'].includes(r.tier)),outer=repos.filter(r=>!['gross','stadt','werk'].includes(r.tier));
+  const need=inner.reduce((a,r)=>a+(r.tier=='gross'?4:r.tier=='stadt'?2:1),0)+1;
+  for(T=34;T>=10;T--){cols=Math.floor(W/T);rows=Math.floor(H/T);
+    G.nc=Math.floor((cols-2*(B+6)-1)/(B+1));G.nr=Math.floor((rows-(B+6)-8)/(B+1));if(G.nc<2||G.nr<2)continue;
+    const gw=G.nc*(B+1)+1,gh=G.nr*(B+1)+1,side=Math.floor((gh-B)/(B+2))+1,top=Math.floor((gw-B)/(B+2))+1;
+    if(G.nc*G.nr>=need&&2*side+top>=outer.length)break}
   offX=Math.floor((W-cols*T)/2);offY=Math.floor((H-rows*T)/2);
   G.gw=G.nc*(B+1)+1;G.gh=G.nr*(B+1)+1;
-  const ah=rows-6-9;G.ox=Math.floor((cols-G.gw)/2);G.oy=5+Math.floor((ah-G.gh)/2);
+  G.ox=Math.floor((cols-G.gw)/2);G.oy=B+5;
   G.ring={x0:G.ox-2,y0:G.oy-2,x1:G.ox+G.gw+1,y1:G.oy+G.gh+1};
   G.quayY=G.ring.y1+2;G.waterY=G.quayY+2;G.hx=G.ox+(B+1)*Math.floor(G.nc/2);
-  // Blöcke verteilen
   const occ=Array.from({length:G.nr},()=>Array(G.nc).fill(null));
-  const order={gross:0,stadt:1,werk:2,oss:3,dorf:4};
-  const list=[...repos].sort((a,b)=>order[a.tier]-order[b.tier]||b.files-a.files);
+  const order={gross:0,stadt:1,werk:2};
   const cx=(G.nc-1)/2,cy=(G.nr-1)/2;G.plots=[];G.overflow=0;
-  for(const r of list){
-    const sizes=r.tier=='gross'?[[2,2]]:r.tier=='stadt'?[[2,1],[1,2]]:[[1,1]];let placed=false;
+  for(const r of [...inner].sort((a,b)=>order[a.tier]-order[b.tier]||b.files-a.files)){
+    const sizes=r.tier=='gross'?[[2,2],[2,1]]:r.tier=='stadt'?[[2,1],[1,2],[1,1]]:[[1,1]];let placed=false;
     for(const [sw,sh] of sizes){
       const cand=[];for(let y=0;y+sh<=G.nr;y++)for(let x=0;x+sw<=G.nc;x++)cand.push([x,y]);
-      cand.sort((a,b)=>r.tier=='oss'?(b[1]-a[1])||Math.abs(a[0]-cx)-Math.abs(b[0]-cx):Math.hypot(a[0]+sw/2-.5-cx,a[1]+sh/2-.5-cy)-Math.hypot(b[0]+sw/2-.5-cx,b[1]+sh/2-.5-cy));
+      cand.sort((a,b)=>Math.hypot(a[0]+sw/2-.5-cx,a[1]+sh/2-.5-cy)-Math.hypot(b[0]+sw/2-.5-cx,b[1]+sh/2-.5-cy));
       for(const [x,y] of cand){let ok=true;for(let j=0;j<sh&&ok;j++)for(let i=0;i<sw;i++)if(occ[y+j][x+i])ok=false;
         if(ok){const p={r,c:x,rw:y,sw,sh};for(let j=0;j<sh;j++)for(let i=0;i<sw;i++)occ[y+j][x+i]=p;G.plots.push(p);placed=true;break}}
       if(placed)break}
     if(!placed)G.overflow++}
   for(let y=0;y<G.nr;y++)for(let x=0;x<G.nc;x++)if(!occ[y][x]){const p={park:true,c:x,rw:y,sw:1,sh:1};occ[y][x]=p;G.plots.push(p)}
-  G.plots.forEach(p=>{p.tx=G.ox+p.c*(B+1)+1;p.ty=G.oy+p.rw*(B+1)+1;p.tw=p.sw*(B+1)-1;p.th=p.sh*(B+1)-1;p.x=p.tx*T;p.y=p.ty*T;p.w=p.tw*T;p.h=p.th*T});
+  G.plots.forEach(p=>{p.tx=G.ox+p.c*(B+1)+1;p.ty=G.oy+p.rw*(B+1)+1;p.tw=p.sw*(B+1)-1;p.th=p.sh*(B+1)-1;
+    p.door=[p.tx+Math.floor(p.tw/2),p.ty+p.th];p.inside=[p.door[0],p.door[1]-1]});
+  // Außenorte: links/rechts an den Seiten, oben in einer Reihe; Kerne möglichst unten (nah am Hafen)
+  const slots=[];
+  for(let y=G.oy;y+B<=G.oy+G.gh;y+=B+2){slots.push({side:'l',tx:1,ty:y});slots.push({side:'r',tx:cols-1-B,ty:y})}
+  for(let x=G.ox;x+B<=G.ox+G.gw;x+=B+2)slots.push({side:'t',tx:x,ty:1});
+  const free=[...slots];const pick=pref=>{free.sort(pref);return free.shift()};
+  const osOrd=[...outer].sort((a,b)=>(a.tier=='oss'?0:1)-(b.tier=='oss'?0:1)||b.files-a.files);G.spurs=[];
+  for(const r of osOrd){if(!free.length){G.overflow++;continue}
+    const s0=pick(r.tier=='oss'?(a,b)=>(a.side=='t')-(b.side=='t')||b.ty-a.ty:(a,b)=>(a.side=='t'?0:1)-(b.side=='t'?0:1)||a.ty-b.ty);
+    const p={r,tx:s0.tx,ty:s0.ty,tw:B,th:B,side:s0.side,outer:true};
+    if(s0.side=='l'){p.door=[p.tx+B,p.ty+1];p.inside=[p.tx+B-1,p.ty+1];p.road=[[p.tx+B,p.ty+1],[G.ox,p.ty+1]];p.spur={x0:(p.tx+B)*T,y0:(p.ty+3.5)*T,x1:(G.ring.x0+.5)*T,y1:(p.ty+3.5)*T}}
+    else if(s0.side=='r'){p.door=[p.tx-1,p.ty+1];p.inside=[p.tx,p.ty+1];p.road=[[G.ox+G.gw-1,p.ty+1],[p.tx-1,p.ty+1]];p.spur={x0:p.tx*T,y0:(p.ty+3.5)*T,x1:(G.ring.x1+.5)*T,y1:(p.ty+3.5)*T}}
+    else{p.door=[p.tx+1,p.ty+B];p.inside=[p.tx+1,p.ty+B-1];p.road=[[p.tx+1,p.ty+B],[p.tx+1,G.oy]];p.spur={x0:(p.tx+3.5)*T,y0:(p.ty+B)*T,x1:(p.tx+3.5)*T,y1:(G.ring.y0+.5)*T}}
+    G.plots.push(p);G.spurs.push({p,...p.spur,col:colOf(r.id)})}
+  G.plots.forEach(p=>{p.x=p.tx*T;p.y=p.ty*T;p.w=p.tw*T;p.h=p.th*T});
   G.byId={};G.plots.forEach(p=>{if(p.r)G.byId[p.r.id]=p});
-  // Straßenkacheln (ohne von Plots überdeckte)
   const road=new Set();
   for(let ty=G.oy;ty<G.oy+G.gh;ty++)for(let tx=G.ox;tx<G.ox+G.gw;tx++){
     const onRow=(ty-G.oy)%(B+1)==0,onCol=(tx-G.ox)%(B+1)==0;if(!onRow&&!onCol)continue;
-    if(G.plots.some(p=>tx>=p.tx&&tx<p.tx+p.tw&&ty>=p.ty&&ty<p.ty+p.th))continue;road.add(tx+','+ty)}
+    if(G.plots.some(p=>!p.outer&&tx>=p.tx&&tx<p.tx+p.tw&&ty>=p.ty&&ty<p.ty+p.th))continue;road.add(tx+','+ty)}
   for(let ty=G.oy+G.gh;ty<=G.ring.y1+1;ty++)road.add(G.hx+','+ty);
+  G.crossings=[[G.hx,G.ring.y1,'h']];
+  G.plots.filter(p=>p.outer).forEach(p=>{const [a,b]=p.road;for(let x=Math.min(a[0],b[0]);x<=Math.max(a[0],b[0]);x++)for(let y=Math.min(a[1],b[1]);y<=Math.max(a[1],b[1]);y++)road.add(x+','+y);
+    if(p.side=='l')G.crossings.push([G.ring.x0,p.ty+1,'v']);else if(p.side=='r')G.crossings.push([G.ring.x1,p.ty+1,'v']);else G.crossings.push([p.tx+1,G.ring.y0,'h'])});
   G.road=road;
   buildRoutes();buildStatic();
 }
@@ -129,10 +145,10 @@ function polyLen(p){let s=0;for(let i=1;i<p.length;i++)s+=Math.hypot(p[i][0]-p[i
 function along(p,s){for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(s<=l)return [a[0]+(b[0]-a[0])*s/l,a[1]+(b[1]-a[1])*s/l,Math.atan2(b[1]-a[1],b[0]-a[0])];s-=l}const z=p[p.length-1];return [z[0],z[1],0]}
 function buildRoutes(){
   G.routes=[];if(!ST)return;
-  const door=p=>[p.tx+Math.floor(p.tw/2),p.ty+p.th];
+  
   for(const [a,b,n,truck] of ST.links){const A=G.byId[a],Bp=G.byId[b];if(!A||!Bp)continue;
-    const t=route(door(A),door(Bp));if(!t)continue;
-    const px=corners([[door(A)[0],door(A)[1]-1],...t,[door(Bp)[0],door(Bp)[1]-1]]).map(([x,y])=>[(x+.5)*T,(y+.5)*T]);
+    const t=route(A.door,Bp.door);if(!t)continue;
+    const px=corners([A.inside,...t,Bp.inside]).map(([x,y])=>[(x+.5)*T,(y+.5)*T]);
     const lane=laneOffset(px,T*.22);G.routes.push({a,b,n,truck,pts:lane,len:polyLen(lane),col:colOf(a)})}
 }
 
@@ -160,14 +176,21 @@ function buildStatic(){
   G.railLen=railLength();c.fillStyle='#6b4a2f';for(let s=0;s<G.railLen;s+=T*.42){const [x,y,a]=railPos(s);c.save();c.translate(x,y);c.rotate(a);c.fillRect(-2,-T*.36,4,T*.72);c.restore()}
   c.strokeStyle='#c7ccd3';c.lineWidth=2.4;ringPath(T*.2);c.stroke();ringPath(-T*.2);c.stroke();
   // Abstellgleis oben
-  const sy=y0-1.15*T,sa=x0+rad+2*T,sb=sa+8*T;G.siding={sy,sa,sb};
-  c.strokeStyle='#9b8a72';c.lineWidth=T*.95;c.beginPath();c.moveTo(sa-1.4*T,y0);c.lineTo(sa,sy);c.lineTo(sb,sy);c.stroke();
+  const sy=y1+1.15*T,sa=G.hx*T+3*T,sb=Math.min(sa+8*T,x1-rad-T);G.siding={sy,sa,sb};
+  c.strokeStyle='#9b8a72';c.lineWidth=T*.95;c.beginPath();c.moveTo(sa-1.4*T,y1);c.lineTo(sa,sy);c.lineTo(sb,sy);c.stroke();
   c.fillStyle='#6b4a2f';for(let x=sa;x<sb;x+=T*.42)c.fillRect(x-2,sy-T*.36,4,T*.72);
-  c.strokeStyle='#c7ccd3';c.lineWidth=2.4;for(const o of[-.2,.2]){c.beginPath();c.moveTo(sa-1.4*T,y0+o*T);c.lineTo(sa,sy+o*T);c.lineTo(sb,sy+o*T);c.stroke()}
-  // Bahnübergang zur Hafenstraße
-  const hxp=G.hx*T;c.fillStyle='#5d6169';c.fillRect(hxp,(R.y1)*T,T,T);
-  c.fillStyle='#f4f4f0';for(let i=0;i<4;i++)c.fillRect(hxp+i*T/4+1,(R.y1)*T+2,T/8,T-4);
-  c.strokeStyle='#c7ccd3';c.lineWidth=2.4;c.beginPath();c.moveTo(hxp,y1-T*.2);c.lineTo(hxp+T,y1-T*.2);c.moveTo(hxp,y1+T*.2);c.lineTo(hxp+T,y1+T*.2);c.stroke();
+  c.strokeStyle='#c7ccd3';c.lineWidth=2.4;for(const o of[-.2,.2]){c.beginPath();c.moveTo(sa-1.4*T,y1+o*T);c.lineTo(sa,sy+o*T);c.lineTo(sb,sy+o*T);c.stroke()}
+  // Bahnübergänge
+  for(const [cx_,cy_,o] of G.crossings){const px_=cx_*T,py_=cy_*T;c.fillStyle='#5d6169';c.fillRect(px_,py_,T,T);c.fillStyle='#f4f4f0';
+    for(let i=0;i<4;i++)o=='h'?c.fillRect(px_+i*T/4+1,py_+2,T/8,T-4):c.fillRect(px_+2,py_+i*T/4+1,T-4,T/8);
+    c.strokeStyle='#c7ccd3';c.lineWidth=2.4;c.beginPath();if(o=='h'){c.moveTo(px_,py_+T*.3);c.lineTo(px_+T,py_+T*.3);c.moveTo(px_,py_+T*.7);c.lineTo(px_+T,py_+T*.7)}else{c.moveTo(px_+T*.3,py_);c.lineTo(px_+T*.3,py_+T);c.moveTo(px_+T*.7,py_);c.lineTo(px_+T*.7,py_+T)}c.stroke()}
+  // Stichgleise zu den Außenorten, mit kleinem Bahnsteig
+  for(const sp of G.spurs){const hor=sp.y0==sp.y1,len=hor?Math.abs(sp.x1-sp.x0):Math.abs(sp.y1-sp.y0);
+    c.strokeStyle='#9b8a72';c.lineWidth=T*.95;c.beginPath();c.moveTo(sp.x0,sp.y0);c.lineTo(sp.x1,sp.y1);c.stroke();
+    c.fillStyle='#6b4a2f';for(let k=0;k<len;k+=T*.42){const x=hor?Math.min(sp.x0,sp.x1)+k:sp.x0,y=hor?sp.y0:Math.min(sp.y0,sp.y1)+k;hor?c.fillRect(x-2,y-T*.36,4,T*.72):c.fillRect(x-T*.36,y-2,T*.72,4)}
+    c.strokeStyle='#c7ccd3';c.lineWidth=2.4;c.beginPath();for(const o of[-.2,.2]){hor?(c.moveTo(sp.x0,sp.y0+o*T),c.lineTo(sp.x1,sp.y1+o*T)):(c.moveTo(sp.x0+o*T,sp.y0),c.lineTo(sp.x1+o*T,sp.y1))}c.stroke();
+    sp.len=len;const pf=sp.p;hor?brick(c,(pf.side=='l'?sp.x0:sp.x0-2*T),sp.y0-T*.95,2*T,T*.5,'#d9c08c',1,false):brick(c,sp.x0+T*.55,sp.y0,T*.5,1.6*T,'#d9c08c',1,false)}
+  const hxp=G.hx*T;
   // Bahnhof neben der Hafenstraße
   const bx=hxp-7*T,by=(R.y1+1)*T;brick(c,bx,by+2,6*T,T-4,'#d9c08c',1,false);brick(c,bx+T,by-T*.1,4*T,T*.55,'#d33a2c',1);
   G.station={x:bx,y:by};
@@ -262,11 +285,15 @@ function frame(ts){
   moving.forEach((tr,i)=>{const s0=t*T*2.2+i*G.railLen/moving.length;const col=tr.r?colOf(tr.r.id):'#9a9da3';
     for(let w=3;w>=0;w--){const [x,y,a]=railPos(s0-w*T*1.6);wagon(c,x,y,a,w?shade(col,.15):col,!w,night)}
     if(tr.r){const [x,y]=railPos(s0);label(c,x,y-T,tr.r.name+' · CI läuft','#f2c230')}});
+  G.spurs.forEach((sp,i)=>{const k=(Math.sin(t*.35+i*1.7)+1)/2,hor=sp.y0==sp.y1,L=sp.len-T*1.8;const f=v=>v;
+    const ax=sp.x0+(sp.x1-sp.x0)*(T*.9+k*L)/sp.len,ay=sp.y0+(sp.y1-sp.y0)*(T*.9+k*L)/sp.len,ang=hor?0:Math.PI/2;
+    const dx=hor?Math.sign(sp.x1-sp.x0)*T*1.6:0,dy=hor?0:Math.sign(sp.y1-sp.y0)*T*1.6;
+    wagon(c,ax,ay,ang,sp.col,true,night);wagon(c,ax-dx,ay-dy,ang,shade(sp.col,.2),false)});
   const parked=trains.filter(x=>!x.move);parked.slice(0,3).forEach((tr,i)=>{const {sy,sa}=G.siding;const bx=sa+T*1.2+i*T*2.6;
     wagon(c,bx,sy,Math.PI,'#d33a2c',true,night);wagon(c,bx+T*1.6,sy,Math.PI,'#e86a5f',false);
     for(let k=0;k<3;k++){const q=((t*.6+k/3)%1);c.fillStyle=`rgba(90,90,100,${.6*(1-q)})`;c.beginPath();c.arc(bx-T*.3+q*T,sy-T*.3-q*T*1.2,T*(.18+q*.3),0,7);c.fill()}
-    label(c,bx+T*.8,sy+T*.95,tr.r.name+' · CI rot','#d33a2c')});
-  if(parked.length){const {sy,sa}=G.siding;c.fillStyle='#2b2b2b';rr(c,sa-T*.4,sy-T*1.05,T*.5,T*.9,3);c.fill();c.fillStyle=(t%1.2<.7)?'#ff4d4d':'#5a1f1f';c.beginPath();c.arc(sa-T*.15,sy-T*.8,T*.14,0,7);c.fill()}
+    label(c,bx+T*.8,sy-T*.95,tr.r.name+' · CI rot','#d33a2c')});
+  if(parked.length){const {sy,sa}=G.siding;c.fillStyle='#2b2b2b';rr(c,sa-T*.4,sy+T*.2,T*.5,T*.9,3);c.fill();c.fillStyle=(t%1.2<.7)?'#ff4d4d':'#5a1f1f';c.beginPath();c.arc(sa-T*.15,sy+T*.45,T*.14,0,7);c.fill()}
   // Figuren
   const per={};(ST.sessions||[]).forEach(se=>{const p=G.byId[se.repo];if(!p)return;const k=per[se.repo]=(per[se.repo]||0)+1;
     const L=2*(p.w+p.h-4*T*.45);let s=k*L/5+hash(se.id)%50;if(se.state=='working')s+=t*T*.9;
@@ -299,8 +326,8 @@ function sign(c,x,y,name,sub,col){const f=Math.max(10,T*.46);c.font=`800 ${f}px 
 // ---------- Hafen ----------
 function drawHarbor(c,t){
   const d=ST.docker,qy=G.quayY*T,wy=G.waterY*T;
-  if(!d){c.font=`700 ${T*.45}px system-ui`;sign(c,T*2,qy+T*.3,'Hafen','kein Docker gefunden','#a9adb4');
-    const x=(cols*.6+Math.sin(t*.2)*4)*T,y=wy+T*1.6;ship(c,x,y,3,'#d33a2c',0,t);return}
+  if(!d||(!d.images.length&&!d.containers.length)){sign(c,T*2,qy+T*.3,'Hafen','keine Images gefunden','#a9adb4');ship(c,(cols*.6+Math.sin(t*.2)*4)*T,wy+T*1.6,3,'#d33a2c',0,t);return}
+  if(!d.host)sign(c,T*2,qy+T*.3,'Kai','kein Docker-Host, nur Images','#a9adb4');
   // Container am Kai: zwei Reihen, Kran-Lücken
   let i=0;const slots=[];for(let row=0;row<2;row++)for(let x=1;x+2<cols-1;x+=2.3){if(Math.abs(x+1-G.hx)<2.5)continue;slots.push([x,G.quayY+row+.12])}
   d.containers.slice(0,slots.length).forEach((ct,k)=>{const [x,y]=slots[k],col=colOf(ct.image),run=ct.state=='running';
@@ -310,9 +337,9 @@ function drawHarbor(c,t){
   for(let x=6;x<cols-4;x+=14){c.strokeStyle='#f2c230';c.lineWidth=4;c.strokeRect(x*T,qy-T*.2,T*1.4,T*3.6);c.beginPath();c.moveTo(x*T,qy+T*1.6);c.lineTo(x*T+T*1.4,qy+T*1.6);c.stroke();
     const tr=(Math.sin(t*.5+x)*.5+.5)*T*2.6;c.fillStyle='#2b2b2b';c.fillRect(x*T+T*.3,qy+tr,T*.8,T*.4)}
   // Schiffe = Images
-  let sx=T*2;d.images.slice(0,12).forEach((im,k)=>{const mb=parseSize(im.size),len=Math.max(3,Math.min(8,Math.round(3+Math.log2(1+mb/80))));
+  let sx=T*2;d.images.slice(0,12).forEach((im,k)=>{const mb=parseSize(im.size),len=Math.max(3,Math.min(8,Math.round(3+Math.log2(1+mb/40))));
     if(sx+len*T>cols*T-T)return;const y=wy+T*(1.3+(k%2)*1.4)+Math.sin(t+k)*1.5;ship(c,sx,y,len,colOf(im.repo),Math.min(len-2,Math.ceil(mb/150)),t);
-    hit.push({x:sx,y:y-T*.6,w:len*T,h:T*1.2,kind:'img',d:im});label(c,sx+len*T/2,y+T*.95,`${im.repo}:${im.tag}`,'#1d2433');sx+=len*T+T*1.2});
+    hit.push({x:sx,y:y-T*.6,w:len*T,h:T*1.2,kind:'img',d:im});label(c,sx+len*T/2,y+T*.95,`${im.repo}:${im.tag}${im.size?' · '+im.size:''}`,'#1d2433');sx+=len*T+T*1.2});
 }
 function parseSize(s){const m=/([\d.]+)\s*([kMG]?B)/.exec(s||'');if(!m)return 50;return +m[1]*({kB:.001,MB:1,GB:1000}[m[2]]||1e-6)}
 function ship(c,x,y,len,col,boxes,t){const l=len*T,w=T*1.1;c.fillStyle='rgba(0,0,0,.2)';c.beginPath();c.moveTo(x+4,y-w/2+4);c.lineTo(x+l-w*.6+4,y-w/2+4);c.lineTo(x+l+4,y+4);c.lineTo(x+l-w*.6+4,y+w/2+4);c.lineTo(x+4,y+w/2+4);c.fill();
@@ -337,7 +364,7 @@ cv.addEventListener('click',e=>{const x=e.clientX-offX,y=e.clientY-offY;const h=
      (r.worktrees?`${r.worktrees} offene Worktrees<br>`:'')+(r.ci?`CI ${r.ci.name}: ${r.ci.conclusion||r.ci.status}<br>`:'')+(r.release?`Release ${r.release.version}, vor ${r.release.age_days} Tagen<br>`:'')+
      (ses.length?`Sitzungen: ${ses.join(', ')}<br>`:'')+(out.length||inn.length?`<span class="k">${[...out,...inn].join('<br>')}</span>`:'')}
   else if(h.kind=='ct')el.innerHTML=`<b>${h.d.name}</b> <span class="k">Container</span><br>${h.d.image}<br>${h.d.status} · ${h.d.host}`;
-  else el.innerHTML=`<b>${h.d.repo}:${h.d.tag}</b> <span class="k">Image</span><br>${h.d.size} · ${h.d.created} · ${h.d.host}`});
+  else el.innerHTML=`<b>${h.d.repo}:${h.d.tag}</b> <span class="k">Image</span><br>${h.d.ref||h.d.repo}<br>${[h.d.size,h.d.created,h.d.host].filter(Boolean).join(' · ')}<br>${h.d.source?'aus '+h.d.source.join(', '):''}`});
 const setMode=m=>{nightMode=m;['bAuto','bDay','bNight'].forEach(id=>document.getElementById(id).classList.toggle('on',id=={auto:'bAuto',day:'bDay',night:'bNight'}[m]))};
 document.getElementById('bAuto').onclick=()=>setMode('auto');document.getElementById('bDay').onclick=()=>setMode('day');document.getElementById('bNight').onclick=()=>setMode('night');
 document.getElementById('bLeg').onclick=()=>{const l=document.getElementById('legend');l.style.display=l.style.display=='block'?'none':'block'};

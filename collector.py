@@ -140,6 +140,81 @@ def scan_docker():
         STATE["docker"] = {"containers": containers, "images": images} if found else None
 
 
+GHCR_RE = r"ghcr\.io/[A-Za-z0-9_.-]+/[A-Za-z0-9_.{}-]+"
+
+
+def _http_json(url, headers=None):
+    import urllib.request
+    req = urllib.request.Request(url, headers=headers or {})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return json.loads(r.read())
+
+
+def _semver_key(t):
+    import re
+    m = re.match(r"v?(\d+)\.(\d+)\.(\d+)$", t)
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def ghcr_info(ref):
+    """Tags und Größe eines öffentlichen ghcr.io-Images, anonym über die Registry-API."""
+    name = ref.split("ghcr.io/", 1)[1].lower()
+    tok = _http_json(f"https://ghcr.io/token?scope=repository:{name}:pull")["token"]
+    auth = {"Authorization": f"Bearer {tok}"}
+    tags = _http_json(f"https://ghcr.io/v2/{name}/tags/list", auth).get("tags") or []
+    vers = sorted((t for t in tags if _semver_key(t)), key=_semver_key)
+    newest = vers[-1] if vers else ("latest" if "latest" in tags else (tags[-1] if tags else None))
+    size = None
+    if newest:
+        acc = ", ".join(["application/vnd.oci.image.index.v1+json",
+                         "application/vnd.docker.distribution.manifest.list.v2+json",
+                         "application/vnd.oci.image.manifest.v1+json",
+                         "application/vnd.docker.distribution.manifest.v2+json"])
+        m = _http_json(f"https://ghcr.io/v2/{name}/manifests/{newest}", {**auth, "Accept": acc})
+        if "manifests" in m:
+            sub = next((x for x in m["manifests"] if x.get("platform", {}).get("architecture") == "amd64"),
+                       m["manifests"][0])
+            m = _http_json(f"https://ghcr.io/v2/{name}/manifests/{sub['digest']}", {**auth, "Accept": acc})
+        size = sum(l.get("size", 0) for l in m.get("layers", []))
+    return {"tags": len(vers) or len(tags), "tag": newest, "bytes": size}
+
+
+def scan_images():
+    """Images aus den Repos: ghcr.io-Verweise in getrackten Dateien plus Repos mit Dockerfile."""
+    import re
+    with LOCK:
+        repos = [(r["id"], r["path"]) for r in STATE["repos"]]
+    refs, dockerfile_only = {}, []
+    for rid, path in repos:
+        found = set(m.lower().rstrip(".") for m in
+                    re.findall(GHCR_RE, git(path, "grep", "-hoE", GHCR_RE.replace("\\", "\\"))))
+        found = {f for f in found if not f.endswith("/") and f.count("/") == 2 and "$" not in f}
+        for f in found:
+            # HA-Apps: ghcr.io/<owner>/{arch}-name -> je Architektur ein Image
+            for g in ([f.replace("{arch}", a) for a in ("amd64", "aarch64")] if "{arch}" in f else [f]):
+                if "{" not in g:
+                    refs.setdefault(g, set()).add(rid)
+        dfs = [l for l in git(path, "ls-files").splitlines() if l.rsplit("/", 1)[-1].startswith("Dockerfile")]
+        if dfs and not found:
+            dockerfile_only.append({"repo": rid, "tag": "nur Dockerfile", "dockerfiles": len(dfs),
+                                    "source": [rid], "host": "lokal", "size": "", "created": ""})
+    images = []
+    for ref, src in sorted(refs.items()):
+        info = {"tags": 0, "tag": None, "bytes": None}
+        try:
+            info = ghcr_info(ref)
+        except Exception as e:
+            print("ghcr", ref, e, flush=True)
+        if not info["tag"]:
+            continue  # Verweis ohne veröffentlichtes Image (z. B. Beispiel in einer Doku)
+        mb = (info["bytes"] or 0) / 1e6
+        images.append({"repo": ref.split("/", 2)[2], "ref": ref, "tag": info["tag"], "tags": info["tags"],
+                       "size": f"{mb:.0f}MB" if info["bytes"] else "", "created": f"{info['tags']} Versionen",
+                       "source": sorted(src), "host": "ghcr.io"})
+    with LOCK:
+        STATE["images"] = images + dockerfile_only
+
+
 def repo_for_cwd(cwd):
     if cwd in REPO_CACHE:
         return REPO_CACHE[cwd]
@@ -211,7 +286,9 @@ def snapshot():
             r["ci"] = CI.get(r["id"])
             repos.append(r)
         return {"repos": repos, "links": STATE["links"], "releases": STATE["releases"],
-                "docker": STATE["docker"],
+                "docker": {"containers": (STATE["docker"] or {}).get("containers", []),
+                           "images": STATE.get("images", []) + (STATE["docker"] or {}).get("images", []),
+                           "host": STATE["docker"] is not None},
                 "sessions": sess, "updated": datetime.now(timezone.utc).isoformat()}
 
 
@@ -261,6 +338,7 @@ if __name__ == "__main__":
     threading.Thread(target=loop, args=(scan_git, CFG["git_poll_seconds"]), daemon=True).start()
     threading.Thread(target=loop, args=(scan_ci, CFG["ci_poll_seconds"]), daemon=True).start()
     threading.Thread(target=loop, args=(scan_docker, 60), daemon=True).start()
+    threading.Thread(target=loop, args=(scan_images, 900), daemon=True).start()
     host = os.environ.get("WERKSTADT_HOST", "0.0.0.0")
     print(f"Werkstadt läuft auf http://localhost:{CFG['port']}", flush=True)
     ThreadingHTTPServer((host, CFG["port"]), Handler).serve_forever()

@@ -12,7 +12,7 @@ python3 collector.py          # http://localhost:7777, TV mode: /?tv
 
 ## Docker harbour
 
-Containers on the quay, images as ships. The collector runs `docker ps -a` and `docker images` every 60 s; set `"docker_hosts": ["ssh://user@nas"]` in `werkstadt.local.json` for remote hosts. Without Docker the harbour stays empty.
+Images as ships, containers on the quay. Images come from the repos: every `ghcr.io/<owner>/<name>` reference in tracked files (HA app templates with `{arch}` are expanded to amd64/aarch64) is looked up anonymously in the GitHub registry for its newest version and size, every 15 min. Repos with a Dockerfile but no published image show up as "nur Dockerfile". Containers need a Docker host: the collector runs `docker ps -a` and `docker images` every 60 s; set `"docker_hosts": ["ssh://user@nas"]` in `werkstadt.local.json` for remote hosts. Without Docker the harbour stays empty.
 
 ## Claude sessions
 
@@ -40,7 +40,7 @@ The collector calls `curl` for this because macOS blocks Python under launchd fr
 
 | Thing | Shown as |
 |---|---|
-| Repo, by files and commits (30 d) | metropolis / town / village |
+| Repo, by files and commits (30 d) | metropolis / town inside the rail ring, villages and OSS cores outside, linked by branch line and country road |
 | Open-source core (`oss`) | harbour village with lighthouse |
 | Shared standard (`werk`) | factory |
 | Commits into a linked core | cars and trucks on the road |
