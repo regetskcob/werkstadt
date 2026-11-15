@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -27,25 +27,10 @@ body.tv #bar,body.tv #legend{display:none!important}
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="status">Werkstadt · lädt …</div>
-<div id="bar"><button id="bAuto" class="on">Auto</button><button id="bDay">Tag</button><button id="bNight">Nacht</button><button id="bLeg">?</button></div>
+<div id="status">Werkstadt …</div>
+<div id="bar"><button id="bAuto" class="on">Auto</button><button id="bDay"></button><button id="bNight"></button><button id="bLeg">?</button></div>
 <div id="card"></div><div id="ticker"></div>
-<div id="legend">
- <b>Was du siehst</b>
- <div><i style="background:#b8bcc4"></i><b>Großstadt</b> <span class="k">ab 1.000 Dateien oder 500 Commits/Monat, nimmt 2×2 Blöcke ein</span></div>
- <div><i style="background:#e3d3a8"></i><b>Stadt</b> <span class="k">400–1.000 Dateien, 2 Blöcke</span></div>
- <div><i style="background:#7cc95a"></i><b>Dorf</b> <span class="k">Häuser mit Satteldach, Felder</span></div>
- <div><i style="background:#8fd6cc"></i><b>Open-Source-Kern</b> <span class="k">Leuchtturm, liegt nah am Hafen</span></div>
- <div><i style="background:#8c8f96"></i><b>Werk</b> <span class="k">gemeinsamer Standard, Fabrik mit Schornstein</span></div>
- <div><i style="background:#f08a24"></i><b>Baustelle</b> <span class="k">offene Worktrees, Zahl am Kran</span></div>
- <div><i style="background:#2a6fd6"></i><b>Autos</b> <span class="k">jeder neue Commit genau eine Fahrt: vom Zubringer zum Kern, sonst eine Runde um die eigene Stadt; Farbe = Herkunft</span></div>
- <div><i style="background:#f2c230"></i><b>Züge</b> <span class="k">laufende CI fährt im Kreis, rote CI steht auf dem Abstellgleis; Pendelzüge fahren nur bei Commits der letzten 10 min</span></div>
- <div><i style="background:#5f6b82"></i><b>Unwetter</b> <span class="k">nur über Städten mit roter CI</span></div>
- <div><i style="background:#f2f2ee;border:1px solid #ccc"></i><b>Figuren</b> <span class="k">Claude-Sitzungen: blau arbeitet, orange „!“ wartet auf dich, grau schläft</span></div>
- <div><i style="background:#d33a2c"></i><b>Hafen</b> <span class="k">Container am Kai = Docker-Container, Schiffe = Images</span></div>
- <div><i style="background:#c9d3e6"></i><b>Satelliten</b> <span class="k">Releases der letzten 14 Tage</span></div>
- <div><i style="background:#ffd36b"></i><b>Aktivität</b> <span class="k">aktiv = Sitzung arbeitet oder Commit &lt; 30 min: Kran dreht schnell, Warnlicht blinkt, nachts fast alle Lichter an. Kürzlich aktiv = offene Änderungen oder Commit &lt; 3 h: Kran dreht langsam, einige Lichter. Sonst dunkel, Kran steht.</span></div>
-</div>
+<div id="legend"></div>
 <script>
 // ---------- Grundlagen ----------
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
@@ -55,7 +40,26 @@ const colOf=s=>PAL[hash(s)%PAL.length];
 const seeded=s=>()=>(s=(s*9301+49297)%233280)/233280;
 function shade(hex,a){if(hex[0]!='#')return hex;const n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;const f=v=>Math.max(0,Math.min(255,Math.round(a<0?v*(1+a):v+(255-v)*a)));return `rgb(${f(r)},${f(g)},${f(b)})`}
 const PLATE={gross:'#b8bcc4',stadt:'#e3d3a8',dorf:'#7cc95a',oss:'#8fd6cc',werk:'#8c8f96',park:'#6cbd52'};
-const TIER={gross:'Großstadt',stadt:'Stadt',dorf:'Dorf',oss:'Open Source',werk:'Werk'};
+// Sprache: Browsersprache, übersteuerbar mit ?lang=de oder ?lang=en
+const QS=new URLSearchParams(location.search),DE=(QS.get('lang')||navigator.language||'en').toLowerCase().startsWith('de'),LOC=DE?'de':'en',X=(de,en)=>DE?de:en;
+document.documentElement.lang=LOC;
+const TIER={gross:X('Großstadt','Metropolis'),stadt:X('Stadt','Town'),dorf:X('Dorf','Village'),oss:'Open Source',werk:X('Werk','Factory')};
+document.getElementById('bDay').textContent=X('Tag','Day');document.getElementById('bNight').textContent=X('Nacht','Night');
+document.getElementById('legend').innerHTML=`<b>${X('Was du siehst','What you see')}</b>`+[
+ ['#b8bcc4',TIER.gross,X('ab 1.000 Dateien oder 500 Commits/Monat, nimmt 2×2 Blöcke ein','from 1,000 files or 500 commits a month, takes 2×2 blocks')],
+ ['#e3d3a8',TIER.stadt,X('400–1.000 Dateien, 2 Blöcke','400–1,000 files, 2 blocks')],
+ ['#7cc95a',TIER.dorf,X('Häuser mit Satteldach, Felder; liegt außerhalb des Rings','pitched roofs and fields; lies outside the ring')],
+ ['#8fd6cc',X('Open-Source-Kern','Open-source core'),X('Leuchtturm, liegt nah am Hafen','lighthouse, close to the harbour')],
+ ['#8c8f96',TIER.werk,X('gemeinsames Werkzeug-Repo, Fabrik mit Schornstein','shared tooling repo, factory with a chimney')],
+ ['#f08a24',X('Baustelle','Construction site'),X('offene Worktrees','open worktrees')],
+ ['#ffd36b',X('Aktivität','Activity'),X('aktiv = Sitzung arbeitet oder Commit < 30 min: Kran dreht schnell, Warnlicht blinkt, nachts fast alle Lichter an. Kürzlich = offene Änderungen oder Commit < 3 h: Kran dreht langsam, einige Lichter. Sonst dunkel.','active = session working or commit < 30 min: crane turns fast, beacon blinks, most lights on at night. Recent = uncommitted changes or commit < 3 h: crane turns slowly, some lights. Otherwise dark.')],
+ ['#2a6fd6',X('Autos','Cars'),X('jeder neue Commit genau eine Fahrt: vom Zubringer zum Kern, sonst eine Runde um die eigene Stadt; Farbe = Herkunft','each new commit is exactly one trip: feeder to core, otherwise one lap around its own town; colour = origin')],
+ ['#f2c230',X('Züge','Trains'),X('laufende CI fährt im Kreis, rote CI steht auf dem Abstellgleis; Pendelzüge fahren nur bei Commits der letzten 10 min','running CI circles the ring, failed CI sits on the siding; shuttle trains only move after commits in the last 10 min')],
+ ['#5f6b82',X('Unwetter','Storm'),X('nur über Städten mit roter CI','only over towns with failed CI')],
+ ['#f2f2ee',X('Figuren','Figures'),X('Claude-Sitzungen: blau arbeitet, orange „!“ wartet auf dich, grau schläft','Claude sessions: blue is working, orange "!" waits for you, grey is idle')],
+ ['#d33a2c',X('Hafen','Harbour'),X('Schiffe = Images, Container am Kai = Docker-Container','ships = images, containers on the quay = Docker containers')],
+ ['#c9d3e6',X('Satelliten','Satellites'),X('Releases der letzten 14 Tage','releases of the last 14 days')],
+].map(([c,a,b])=>`<div><i style="background:${c}"></i><b>${a}</b> <span class="k">${b.replace(/</g,'&lt;')}</span></div>`).join('');
 let W,H,DPR,T,cols,rows,offX,offY,B=5,G={},ST=null,lastKey='',nightMode='auto',hit=[],sel=null;
 const stat=document.createElement('canvas'),lightC=document.createElement('canvas');
 if(new URLSearchParams(location.search).has('tv'))document.body.classList.add('tv');
@@ -309,7 +313,7 @@ function frame(ts){
   if(!moving.length){const sx=G.station.x+T*1.5,sy=G.station.y-T*.55+T*.5;wagon(c,(G.rail.x0+G.rail.x1)/2-T*6,G.rail.y1,Math.PI,'#9a9da3',true,false)}
   moving.forEach((tr,i)=>{const s0=t*T*2.2+i*G.railLen/moving.length;const col=tr.r?colOf(tr.r.id):'#9a9da3';
     for(let w=3;w>=0;w--){const [x,y,a]=railPos(s0-w*T*1.6);wagon(c,x,y,a,w?shade(col,.15):col,!w,night)}
-    if(tr.r){const [x,y]=railPos(s0);label(c,x,y-T,tr.r.name+' · CI läuft','#f2c230')}});
+    if(tr.r){const [x,y]=railPos(s0);label(c,x,y-T,tr.r.name+X(' · CI läuft',' · CI running'),'#f2c230')}});
   G.spurs.forEach((sp,i)=>{const busy=(ST.events||[]).some(e=>(e.repo==sp.p.r.id||e.from==sp.p.r.id)&&now-e.at<600);const k=busy?(Math.sin(t*.35+i*1.7)+1)/2:0,hor=sp.y0==sp.y1,L=sp.len-T*1.8;const f=v=>v;
     const ax=sp.x0+(sp.x1-sp.x0)*(T*.9+k*L)/sp.len,ay=sp.y0+(sp.y1-sp.y0)*(T*.9+k*L)/sp.len,ang=hor?0:Math.PI/2;
     const dx=hor?Math.sign(sp.x1-sp.x0)*T*1.6:0,dy=hor?0:Math.sign(sp.y1-sp.y0)*T*1.6;
@@ -317,7 +321,7 @@ function frame(ts){
   const parked=trains.filter(x=>!x.move);parked.slice(0,3).forEach((tr,i)=>{const {sy,sa}=G.siding;const bx=sa+T*1.2+i*T*2.6;
     wagon(c,bx,sy,Math.PI,'#d33a2c',true,night);wagon(c,bx+T*1.6,sy,Math.PI,'#e86a5f',false);
     for(let k=0;k<3;k++){const q=((t*.6+k/3)%1);c.fillStyle=`rgba(90,90,100,${.6*(1-q)})`;c.beginPath();c.arc(bx-T*.3+q*T,sy-T*.3-q*T*1.2,T*(.18+q*.3),0,7);c.fill()}
-    label(c,bx+T*.8,sy-T*.95,tr.r.name+' · CI rot','#d33a2c')});
+    label(c,bx+T*.8,sy-T*.95,tr.r.name+X(' · CI rot',' · CI failed'),'#d33a2c')});
   if(parked.length){const {sy,sa}=G.siding;c.fillStyle='#2b2b2b';rr(c,sa-T*.4,sy+T*.2,T*.5,T*.9,3);c.fill();c.fillStyle=(t%1.2<.7)?'#ff4d4d':'#5a1f1f';c.beginPath();c.arc(sa-T*.15,sy+T*.45,T*.14,0,7);c.fill()}
   // Figuren
   const per={};(ST.sessions||[]).forEach(se=>{const p=G.byId[se.repo];if(!p)return;const k=per[se.repo]=(per[se.repo]||0)+1;
@@ -342,7 +346,7 @@ function frame(ts){
   // Schilder und Beschriftungen: nach der Abdunklung, damit nachts alle gleich hell bleiben
   {const d=DEFER,g=DSIGN;DEFER=null;DSIGN=null;g.forEach(a=>sign(c,...a));d.forEach(a=>label(c,...a))}
   G.plots.forEach(p=>{if(!p.r)return;const r=p.r,a=act(r);
-    const st=(r.ci&&r.ci.conclusion=='failure')?'CI rot':a=='hot'?'● aktiv':r.dirty?`${r.dirty} offen`:a=='warm'?'kürzlich':r.worktrees?`${r.worktrees} WT`:'';
+    const st=(r.ci&&r.ci.conclusion=='failure')?X('CI rot','CI failed'):a=='hot'?X('● aktiv','● active'):r.dirty?`${r.dirty} ${X('offen','open')}`:a=='warm'?X('kürzlich','recent'):r.worktrees?`${r.worktrees} WT`:'';
     sign(c,p.x+4,p.y+4,r.name,TIER[r.tier]+(st?' · '+st:''),a=='hot'?'#f08a24':PLATE[r.tier],p.w+(p.tw>B?-8:T*1.6));hit.push({x:p.x,y:p.y,w:p.w,h:p.h,kind:'plot',p})});
   drawSatellites(c,t); // über allem
   requestAnimationFrame(frame)}
@@ -365,7 +369,7 @@ function sign(c,x,y,name,sub,col,maxW=1e4,dry=false){const f=Math.max(11.5,T*.5)
 // ---------- Hafen ----------
 function drawHarbor(c,t){
   const d=ST.docker,qy=G.quayY*T,wy=G.waterY*T,imgs=d?d.images:[],cts=d?d.containers:[];
-  const hs=[T,qy+T*.25,'Hafen',!imgs.length&&!cts.length?'keine Images gefunden':`${imgs.length} Images · ${d.host?cts.length+' Container':'kein Docker-Host'}`,'#a9adb4'];const sw=sign(c,...hs,1e4,true);DSIGN.push(hs);
+  const hs=[T,qy+T*.25,X('Hafen','Harbour'),!imgs.length&&!cts.length?X('keine Images gefunden','no images found'):`${imgs.length} Images · ${d.host?cts.length+' Container':X('kein Docker-Host','no Docker host')}`,'#a9adb4'];const sw=sign(c,...hs,1e4,true);DSIGN.push(hs);
   // Container am Kai
   const slots=[];for(let row=0;row<2;row++)for(let x=(T+sw)/T+1;x+2<cols-1;x+=2.3){if(Math.abs(x+1-G.hx)<2.5)continue;slots.push([x,G.quayY+row+.12])}
   cts.slice(0,slots.length).forEach((ct,k)=>{const [x,y]=slots[k],col=colOf(ct.image),run=ct.state=='running';
@@ -410,12 +414,12 @@ function drawSatellites(c,t){const rel=ST.releases||[];rel.forEach((r,i)=>{const
 cv.addEventListener('click',e=>{const x=e.clientX-offX,y=e.clientY-offY;const h=[...hit].reverse().find(h=>x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h);const el=document.getElementById('card');
   if(!h){el.style.display='none';return}el.style.display='block';
   if(h.kind=='plot'){const r=h.p.r;const out=(ST.links||[]).filter(l=>l[0]==r.id).map(l=>`→ ${l[1]} (${l[2]})`),inn=(ST.links||[]).filter(l=>l[1]==r.id).map(l=>`← ${l[0]} (${l[2]})`);
-    const ses=(ST.sessions||[]).filter(s=>s.repo==r.id).map(s=>`${s.state=='waiting'?'wartet auf dich':s.state=='working'?'arbeitet'+(s.tool?' ('+s.tool+')':''):'untätig'}`);
-    el.innerHTML=`<b>${r.name}</b> <span class="k">${TIER[r.tier]}</span><br>${r.files.toLocaleString('de')} Dateien · ${r.commits.toLocaleString('de')} Commits/30 T · heute ${r.today}<br>`+
-     (r.worktrees?`${r.worktrees} offene Worktrees<br>`:'')+(r.ci?`CI ${r.ci.name}: ${r.ci.conclusion||r.ci.status}<br>`:'')+(r.release?`Release ${r.release.version}, vor ${r.release.age_days} Tagen<br>`:'')+
-     (ses.length?`Sitzungen: ${ses.join(', ')}<br>`:'')+(out.length||inn.length?`<span class="k">${[...out,...inn].join('<br>')}</span>`:'')}
+    const ses=(ST.sessions||[]).filter(s=>s.repo==r.id).map(s=>`${s.state=='waiting'?X('wartet auf dich','waiting for you'):s.state=='working'?X('arbeitet','working')+(s.tool?' ('+s.tool+')':''):X('untätig','idle')}`);
+    el.innerHTML=`<b>${r.name}</b> <span class="k">${TIER[r.tier]}</span><br>${r.files.toLocaleString(LOC)} ${X('Dateien','files')} · ${r.commits.toLocaleString(LOC)} ${X('Commits/30 T','commits/30 d')} · ${X('heute','today')} ${r.today}<br>`+
+     (r.worktrees?`${r.worktrees} ${X('offene Worktrees','open worktrees')}<br>`:'')+(r.ci?`CI ${r.ci.name}: ${r.ci.conclusion||r.ci.status}<br>`:'')+(r.release?`Release ${r.release.version}, ${X('vor '+r.release.age_days+' Tagen',r.release.age_days+' days ago')}<br>`:'')+
+     (ses.length?`${X('Sitzungen','Sessions')}: ${ses.join(', ')}<br>`:'')+(out.length||inn.length?`<span class="k">${[...out,...inn].join('<br>')}</span>`:'')}
   else if(h.kind=='ct')el.innerHTML=`<b>${h.d.name}</b> <span class="k">Container</span><br>${h.d.image}<br>${h.d.status} · ${h.d.host}`;
-  else el.innerHTML=`<b>${h.d.repo}:${h.d.tag}</b> <span class="k">Image</span><br>${h.d.ref||h.d.repo}<br>${[h.d.size,h.d.created,h.d.host].filter(Boolean).join(' · ')}<br>${h.d.source?'aus '+h.d.source.join(', '):''}`});
+  else el.innerHTML=`<b>${h.d.repo}:${h.d.tag}</b> <span class="k">Image</span><br>${h.d.ref||h.d.repo}<br>${[h.d.size,h.d.created,h.d.host].filter(Boolean).join(' · ')}<br>${h.d.tags?h.d.tags+X(' Versionen',' versions')+'<br>':''}${h.d.source?X('aus ','from ')+h.d.source.join(', '):''}`});
 const setMode=m=>{nightMode=m;['bAuto','bDay','bNight'].forEach(id=>document.getElementById(id).classList.toggle('on',id=={auto:'bAuto',day:'bDay',night:'bNight'}[m]))};
 document.getElementById('bAuto').onclick=()=>setMode('auto');document.getElementById('bDay').onclick=()=>setMode('day');document.getElementById('bNight').onclick=()=>setMode('night');
 document.getElementById('bLeg').onclick=()=>{const l=document.getElementById('legend');l.style.display=l.style.display=='block'?'none':'block'};
@@ -434,16 +438,31 @@ let tickKey='';
 function renderTicker(){const el=document.getElementById('ticker');const ev=[...(ST.events||[])].sort((a,b)=>b.at-a.at).slice(0,12);
   const key=ev.map(e=>e.id).join();if(key==tickKey)return;tickKey=key;   // nur bei neuen Commits neu aufbauen, sonst läuft das Band weiter
   el.style.display=ev.length?'block':'none';if(!ev.length)return;
-  const one=ev.map(e=>`<span class="it" style="--c:${colOf(e.from||e.repo)}"><span class="k">${new Date(e.at*1000).toLocaleTimeString('de',{hour:'2-digit',minute:'2-digit'})}</span> ${e.from?e.from+' → ':''}<b>${e.repo}</b> ${e.msg.replace(/</g,'&lt;')}</span>`).join('');
+  const one=ev.map(e=>`<span class="it" style="--c:${colOf(e.from||e.repo)}"><span class="k">${new Date(e.at*1000).toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'})}</span> ${e.from?e.from+' → ':''}<b>${e.repo}</b> ${e.msg.replace(/</g,'&lt;')}</span>`).join('');
   let rep=one;el.innerHTML=`<span class="track">${one}</span>`;const tr=el.firstChild,w1=tr.offsetWidth;
   for(let n=1;n*w1<el.offsetWidth+50;n++)rep+=one;      // bei wenigen Commits wiederholen, bis das Band die Breite füllt
   tr.innerHTML=rep+rep;tr.style.animationDuration=(tr.offsetWidth/2/32)+'s'}
-async function poll(){const s=document.getElementById('status');try{const st=await (await fetch('/api/state',{cache:'no-store'})).json();
+// Vorführmodus (?demo): erfundene Beispieldaten statt der eigenen Repos
+function demoState(){const now=Date.now()/1000,R=(id,tier,files,commits,o={})=>({id,name:id,tier,files,commits,today:0,dirty:0,worktrees:0,last_commit:now-9e4,ci:null,release:null,...o});
+  return {updated:new Date().toISOString(),repos:[
+    R('atlas','gross',2400,820,{today:9,last_commit:now-300,worktrees:2,ci:{name:'ci',status:'in_progress',conclusion:null}}),
+    R('lumen','stadt',760,140,{dirty:4}),R('harbor-api','stadt',640,95,{ci:{name:'test',status:'completed',conclusion:'failure'}}),
+    R('quill','stadt',510,60,{today:2,last_commit:now-1200}),R('toolbox','werk',40,30,{today:1}),
+    R('fern','dorf',180,12),R('pebble','dorf',90,6,{dirty:1}),R('nimbus','dorf',260,25,{worktrees:1}),R('tally','dorf',70,3),
+    R('atlas-core','oss',320,40,{last_commit:now-600}),R('lumen-kit','oss',150,14)],
+   links:[['atlas','atlas-core',40,.5],['lumen','lumen-kit',14,.5],['quill','lumen-kit',14,0],['atlas','toolbox',10,0]],
+   releases:[{repo:'atlas',version:'v3.2.0',age_days:.4},{repo:'lumen-kit',version:'v1.8.1',age_days:3},{repo:'quill',version:'v0.9.0',age_days:8}],
+   sessions:[{id:'d1',repo:'atlas',state:'working',tool:'Edit',subagents:2},{id:'d2',repo:'lumen',state:'waiting',subagents:0},{id:'d3',repo:'fern',state:'idle',subagents:0}],
+   docker:{host:true,containers:[{name:'atlas-web',image:'atlas',state:'running',status:'Up 3 hours',host:'local'},{name:'atlas-db',image:'postgres',state:'running',status:'Up 3 hours',host:'local'},{name:'quill-preview',image:'quill',state:'exited',status:'Exited (0)',host:'local'}],
+     images:[{repo:'atlas',ref:'ghcr.io/example/atlas',tag:'3.2.0',tags:31,size:'84MB',source:['atlas'],host:'ghcr.io'},{repo:'lumen-kit',ref:'ghcr.io/example/lumen-kit',tag:'1.8.1',tags:12,size:'22MB',source:['lumen-kit'],host:'ghcr.io'}]},
+   events:[{id:'e1',repo:'atlas-core',from:'atlas',msg:'Sync core from atlas 3.2.0',at:now-20},{id:'e2',repo:'atlas',from:null,msg:'Add offline mode to the map view',at:now-300},{id:'e3',repo:'quill',from:null,msg:'Fix line wrapping in exported notes',at:now-1200},{id:'e4',repo:'lumen-kit',from:'lumen',msg:'Expose colour tokens as CSS variables',at:now-1500}]}}
+let DEMO=QS.has('demo')?demoState():null;
+async function poll(){const s=document.getElementById('status');try{const st=DEMO?(DEMO.updated=new Date().toISOString(),DEMO):await (await fetch('/api/state',{cache:'no-store'})).json();
   const key=JSON.stringify([st.repos.map(r=>[r.id,r.tier,r.worktrees,r.today>0]),st.links]);ST=st;
   if(key!=lastKey){lastKey=key;layout()}
   ingest(st.events||[]);
-  s.textContent='Werkstadt · '+new Date(st.updated).toLocaleTimeString('de',{hour:'2-digit',minute:'2-digit'})+(G.overflow?` · ${G.overflow} weitere Repos ohne Platz`:'')}
-  catch(e){s.textContent='Werkstadt · Collector nicht erreichbar'}}
+  s.textContent='Werkstadt · '+(DEMO?'Demo · ':'')+new Date(st.updated).toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'})+(G.overflow?` · ${G.overflow} ${X('weitere Repos ohne Platz','more repos without room')}`:'')}
+  catch(e){s.textContent=X('Werkstadt · Collector nicht erreichbar','Werkstadt · collector not reachable')}}
 poll();setInterval(poll,5000);requestAnimationFrame(frame);
 </script>
 </body>
