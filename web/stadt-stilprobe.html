@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Werkstadt Stilprobe</title>
+<style>
+:root{--bg1:#e4edf8;--bg2:#f7f2ea;--panel:#ffffffd9;--ink:#1d2433;--muted:#5d6678;--line:#0000001a;--accent:#3b6fe0}
+body.night{--bg1:#08101f;--bg2:#1a2442;--panel:#111a2ee6;--ink:#e8ecf5;--muted:#9aa4b8;--line:#ffffff1f;--accent:#5b8cff}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;color:var(--ink);background:linear-gradient(180deg,var(--bg1),var(--bg2));display:flex;min-height:100vh;transition:background .6s}
+main{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;padding:16px}
+svg{width:100%;height:auto;max-height:calc(100vh - 32px)}
+aside{width:370px;flex:none;background:var(--panel);backdrop-filter:blur(14px);border-left:1px solid var(--line);padding:22px 18px;overflow:auto;max-height:100vh}
+h1{font-size:20px;margin:0 0 4px;letter-spacing:-.01em}
+p.sub{margin:0 0 14px;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+button{font:inherit;border:1px solid var(--line);background:transparent;color:var(--ink);padding:6px 12px;border-radius:999px;cursor:pointer}
+button.on{background:var(--accent);color:#fff;border-color:transparent}
+ol{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:26px 1fr;gap:10px;padding:8px 6px;border-radius:10px}
+li.hl{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.n{width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:600;display:grid;place-items:center}
+li b{display:block;font-weight:600}
+li span{color:var(--muted);font-size:13px}
+li i{font-style:normal;font-size:12px;color:var(--accent)}
+@media (max-width:860px){body{flex-direction:column}aside{width:auto;border-left:0;border-top:1px solid var(--line);max-height:none}}
+.badge{cursor:pointer}
+.badge circle{transition:r .2s}
+.badge.hl circle{r:15}
+.anim{transform-box:fill-box;transform-origin:center}
+@keyframes rise{from{transform:translateY(0) scale(1);opacity:.75}to{transform:translateY(-70px) scale(2.4);opacity:0}}
+.smoke{animation:rise 3.2s linear infinite}
+@keyframes burst{0%{transform:scale(.05);opacity:1}75%{opacity:1}100%{transform:scale(1);opacity:0}}
+.fw{animation:burst 1.9s cubic-bezier(.2,.7,.3,1) infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+.pulse{animation:pulse 1.1s ease-in-out infinite}
+@keyframes zz{from{transform:translate(0,0);opacity:0}30%{opacity:1}to{transform:translate(12px,-30px);opacity:0}}
+.zz{animation:zz 2.6s linear infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.bob{animation:bob 6s ease-in-out infinite}
+@keyframes rain{from{transform:translate(0,-40px)}to{transform:translate(-30px,760px)}}
+.drop{animation:rain .9s linear infinite}
+@keyframes blink{0%,60%{opacity:1}61%,100%{opacity:.25}}
+.blink{animation:blink 1.2s steps(1) infinite}
+</style>
+</head>
+<body>
+<main>
+<svg id="s" viewBox="0 0 1200 780" role="img" aria-label="Isometrische Stadt mit Projekten">
+  <defs>
+    <linearGradient id="shL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="shR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient>
+    <linearGradient id="ship" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7ff"/><stop offset="1" stop-color="#9fb0d6"/></linearGradient>
+    <radialGradient id="tree" cx=".35" cy=".3"><stop offset="0" stop-color="#9be08a"/><stop offset="1" stop-color="#3f9a5a"/></radialGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#ffd27a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="wglow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <g id="sky"></g><g id="ground"></g><g id="trains"></g><g id="city"></g><g id="agents"></g><g id="weather"></g><g id="badges"></g>
+</svg>
+</main>
+<aside>
+  <h1>Werkstadt, Stilprobe</h1>
+  <p class="sub">Isometrisch, ruhig, hochaufgelöst. Jede Nummer ist ein Beispiel aus dem Konzept. Fahre über eine Nummer oder einen Eintrag.</p>
+  <div class="ctl">
+    <button id="bDay" class="on">Tag</button><button id="bNight">Nacht</button>
+    <button id="bSun" class="on">Alles grün</button><button id="bRain">CI rot</button>
+  </div>
+  <ol id="legend"></ol>
+</aside>
+<script>
+const LEG=[
+ [1,'Stadtviertel','Bereich','Kalkar IT, Side Projects, Haus & Technik, Hobby'],
+ [2,'Gebäude','Repo. Höhe = Commits der letzten 30 Tage, helle Fenster = heute aktiv','knx-monitor · 42 Commits'],
+ [3,'Baustelle mit Kran','Worktree','knx-monitor/wt-release-198'],
+ [4,'Figur mit Kiste','Sitzung arbeitet (Edit)','smart-home · Rollläden EG'],
+ [5,'Figur mit „!“','Sitzung wartet auf dich','streuwerk · Freigabe für Post?'],
+ [6,'Figur auf der Bank','Sitzung untätig','gemarkung · seit 40 min'],
+ [7,'Kleine Figur dahinter','Subagent der Sitzung','Explore · sucht Dateien'],
+ [8,'Grüner Zug','CI läuft, jeder Wagen ein Job','werkbank · analyze · test · build'],
+ [9,'Roter Zug am Signal','CI fehlgeschlagen, Zug steht','gemarkung · test failed'],
+ [10,'Paket am Bahnhof','Offener PR','werkstadt#1 · Prototyp'],
+ [11,'Feuerwerk','Release oder Tag','streuwerk v1.4.0'],
+ [12,'Kraftwerk, Wasserturm, Funkmast','Server, dunkel = offline','HA online · NAS online · Router offline'],
+ [13,'Luftschiff','Cloud-Dienst','Supabase'],
+ [14,'Plakatwand am Markt','Artefakt','„Werkstadt Stilprobe“'],
+ [15,'Schwarzes Brett am Rathaus','Notion-Aufgaben','3 offen für Claude, 2 für Daniel'],
+ [16,'Tank am Bahnhof','Actions-Kontingent','1.240 von 3.000 Minuten übrig'],
+ [17,'Himmel und Wetter','Tageszeit und Gesamtzustand','Buttons oben: Tag/Nacht, grün/rot'],
+];
+const TW=56,TH=28,OX=600,OY=200;
+let night=false,rain=false;
+const P=(x,y,z=0)=>[OX+(x-y)*TW/2,OY+(x+y)*TH/2-z];
+const pts=a=>a.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+const poly=(a,f,e='')=>`<polygon points="${pts(a)}" fill="${f}" ${e}/>`;
+const line=(a,b,c,w=1.5,e='')=>`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" ${e}/>`;
+function hsl(h,s,l){if(night){l*=.42;s*=.6;h=h+(225-h)*.25}return `hsl(${h.toFixed(0)} ${s.toFixed(0)}% ${l.toFixed(0)}%)`}
+function box(x,y,w,d,h,c,z=0,sheen=true){
+  const [H,S,L]=c;
+  const A=P(x,y,z+h),B=P(x+w,y,z+h),C=P(x+w,y+d,z+h),D=P(x,y+d,z+h),Bg=P(x+w,y,z),Cg=P(x+w,y+d,z),Dg=P(x,y+d,z);
+  let s=poly([D,C,Cg,Dg],hsl(H,S,L))+poly([B,C,Cg,Bg],hsl(H,S,L-13))+poly([A,B,C,D],hsl(H,S-6,L+12));
+  if(sheen)s+=poly([D,C,Cg,Dg],'url(#shL)')+poly([B,C,Cg,Bg],'url(#shR)');
+  return s;
+}
+function quad(x0,y0,x1,y1,f,z=0,e=''){return poly([P(x0,y0,z),P(x1,y0,z),P(x1,y1,z),P(x0,y1,z)],f,e)}
+function windows(x,y,w,d,h,lit,seed){
+  let s='',r=seed;const rnd=()=>(r=(r*9301+49297)%233280)/233280;
+  const face=(fn,len)=>{for(let z=14;z<h-10;z+=15)for(let u=.18;u<len-.15;u+=.36){
+    const on=rnd()<lit;const a=fn(u,z),b=fn(u+.2,z),c=fn(u+.2,z+8),dd=fn(u,z+8);
+    const col=on?(night?'#ffd06e':'#fff4d6'):(night?'#1c2742':'#cfe0f2');
+    s+=poly([a,b,c,dd],col,on&&night?'filter="url(#wglow)"':`opacity="${on?1:.75}"`)}};
+  face((u,z)=>P(x+u,y+d,z),w);face((u,z)=>P(x+w,y+u,z),d);return s;
+}
+function cyl(x,y,r,h,z,c,topC){
+  const [cx,cb]=P(x,y,z),ct=cb-h,rx=r*TW/2*1.414,ry=r*TH/2*1.414;
+  return `<ellipse cx="${cx}" cy="${cb}" rx="${rx}" ry="${ry}" fill="${hsl(c[0],c[1],c[2]-14)}"/>
+  <rect x="${cx-rx}" y="${ct}" width="${2*rx}" height="${h}" fill="${hsl(...c)}"/>
+  <rect x="${cx}" y="${ct}" width="${rx}" height="${h}" fill="#000" opacity=".12"/>
+  <ellipse cx="${cx}" cy="${ct}" rx="${rx}" ry="${ry}" fill="${topC||hsl(c[0],c[1],c[2]+12)}"/>`;
+}
+function tree(x,y,sz=1){const [a,b]=P(x,y);return `<ellipse cx="${a}" cy="${b}" rx="${11*sz}" ry="${5*sz}" fill="#000" opacity=".12"/>${line([a,b],[a,b-14*sz],hsl(25,35,35),3)}<circle cx="${a}" cy="${b-22*sz}" r="${12*sz}" fill="url(#tree)" ${night?'opacity=".45"':''}/>`}
+
+function render(){
+  document.body.classList.toggle('night',night);
+  // sky
+  let sky='';
+  if(night){for(let i=0;i<60;i++){const x=(i*197)%1200,y=(i*83)%260;sky+=`<circle cx="${x}" cy="${y}" r="${i%5?0.9:1.6}" fill="#fff" opacity="${.3+(i%4)*.15}"/>`}
+    sky+=`<circle cx="120" cy="90" r="26" fill="#f2f0e6"/><circle cx="132" cy="82" r="24" fill="var(--bg1)"/>`}
+  else if(!rain){sky+=`<circle cx="120" cy="90" r="60" fill="url(#glow)"/><circle cx="120" cy="90" r="24" fill="#ffd36b"/>`}
+  if(rain||night){[[150,95,1],[300,70,.8],[1020,110,1.1]].forEach(([x,y,s])=>sky+=`<g opacity="${night?.25:.9}" filter="url(#soft)"><ellipse cx="${x}" cy="${y}" rx="${70*s}" ry="${22*s}" fill="${rain?'#9aa7bd':'#cfd8e6'}"/><ellipse cx="${x+30*s}" cy="${y-14*s}" rx="${42*s}" ry="${22*s}" fill="${rain?'#aab5c8':'#dde4ee'}"/></g>`)}
+  else{[[300,80,.8],[1000,120,1]].forEach(([x,y,s])=>sky+=`<g opacity=".9" filter="url(#soft)"><ellipse cx="${x}" cy="${y}" rx="${70*s}" ry="${20*s}" fill="#fff"/><ellipse cx="${x+30*s}" cy="${y-12*s}" rx="${40*s}" ry="${20*s}" fill="#fff"/></g>`)}
+  document.getElementById('sky').innerHTML=sky;
+
+  // ground
+  let g=box(-1.6,-1.6,19.2,19.2,18,[210,12,86],-18,false);
+  const D=[[0,0,7.2,7.2,[212,55,90],'Kalkar IT'],[8.8,0,16,7.2,[265,45,91],'Side Projects'],[0,8.8,7.2,16,[150,40,88],'Haus & Technik'],[8.8,8.8,16,16,[38,60,89],'Hobby']];
+  D.forEach(([a,b,c,d,col])=>g+=quad(a,b,c,d,hsl(...col)));
+  const road=hsl(220,10,62);
+  g+=quad(7.2,-1,8.8,17,road)+quad(-1,7.2,17,8.8,road)+quad(7.2,7.2,8.8,8.8,hsl(30,25,78));
+  g+=`<g stroke="${night?'#ffffff40':'#ffffffb0'}" stroke-width="2" stroke-dasharray="8 10">${line(P(8,-1),P(8,7.2),'')}${line(P(8,8.8),P(8,17),'')}${line(P(-1,8),P(7.2,8),'')}${line(P(8.8,8),P(17,8),'')}</g>`;
+  // rails ring
+  const R=[-0.8,16.8],rail=night?'#56607a':'#8a93a6';
+  const ring=o=>[P(R[0]-o,R[0]-o),P(R[1]+o,R[0]-o),P(R[1]+o,R[1]+o),P(R[0]-o,R[1]+o)];
+  for(let t=-0.8;t<=16.8;t+=0.45){[[P(t,-0.95),P(t,-0.65)],[P(16.65,t),P(16.95,t)],[P(t,16.65),P(t,16.95)],[P(-0.95,t),P(-0.65,t)]].forEach(([a,b])=>g+=line(a,b,hsl(28,30,48),3))}
+  g+=`<polygon points="${pts(ring(.12))}" fill="none" stroke="${rail}" stroke-width="1.6"/><polygon points="${pts(ring(-.12))}" fill="none" stroke="${rail}" stroke-width="1.6"/>`;
+  // siding for stopped train
+  for(let t=1.6;t<=7;t+=.45)g+=line(P(-1.42,t),P(-1.12,t),hsl(28,30,48),3);
+  g+=line(P(-1.39,1.6),P(-1.39,7),rail,1.6)+line(P(-1.15,1.6),P(-1.15,7),rail,1.6);
+  // district pills
+  D.forEach(([a,b,c,d,col,name])=>{const [x,y]=P(a+.4,d-.2);g+=`<g transform="translate(${x-8},${y-6})"><rect width="${name.length*7.4+18}" height="22" rx="11" fill="${night?'#ffffff18':'#ffffffcc'}"/><text x="9" y="15" font-size="12" font-weight="600" fill="${night?'#cdd5e6':hsl(col[0],35,35)}">${name}</text></g>`});
+  document.getElementById('ground').innerHTML=g;
+
+  // static stopped red train + signal
+  let tr='';
+  for(let i=0;i<3;i++){const y=2.2+i*.85;tr+=box(-1.45,y,.36,.7,16,i?[0,10,70]:[2,70,52])}
+  const [sx,sy]=P(-1.27,2.2,30);
+  [0,1,2].forEach(i=>tr+=`<circle class="anim smoke" style="animation-delay:${i*1.05}s" cx="${sx}" cy="${sy}" r="5" fill="${night?'#4a5168':'#b8bfcc'}"/>`);
+  const sig=P(-0.95,1.4);tr+=line(sig,[sig[0],sig[1]-46],hsl(220,10,40),3)+`<rect x="${sig[0]-6}" y="${sig[1]-62}" width="12" height="20" rx="4" fill="#20242e"/><circle class="blink" cx="${sig[0]}" cy="${sig[1]-52}" r="4.5" fill="#ff4d4d"/>`;
+  document.getElementById('trains').dataset.static=tr;
+
+  // city items
+  const it=[];const add=(k,s)=>it.push([k,s]);
+  // Kalkar IT
+  add(4,box(1,1,2,2,140,[215,55,60])+windows(1,1,2,2,140,.7,3)+box(1.6,1.6,.5,.5,14,[215,20,70],140));
+  add(6.4,(()=>{let s=box(3.8,1.1,1.4,1.4,34,[30,6,74]);const c=[[3.6,1],[5.2,1],[5.2,2.6],[3.6,2.6]];const col='#f29a38';
+    for(let z=0;z<=72;z+=18){s+=`<polygon points="${pts(c.map(p=>P(p[0],p[1],z)))}" fill="none" stroke="${col}" stroke-width="1.4"/>`}
+    c.forEach(p=>s+=line(P(p[0],p[1]),P(p[0],p[1],72),col,1.6));
+    const m=P(5.4,1.2),top=[m[0],m[1]-170];s+=box(5.33,1.13,.14,.14,170,[45,90,55],0,false);
+    const jib=P(3.2,1.2,170);s+=line(top,[jib[0],jib[1]],'#f2b233',3)+line(top,P(6.2,1.2,166),'#f2b233',3)+`<rect x="${P(6.2,1.2,166)[0]-6}" y="${P(6.2,1.2,166)[1]-2}" width="12" height="10" fill="#7b8190"/>`;
+    const hk=P(3.9,1.2,170);s+=line(hk,[hk[0],hk[1]+70],'#666',1)+`<rect x="${hk[0]-5}" y="${hk[1]+70}" width="10" height="7" fill="${hsl(212,50,55)}"/>`;return s})());
+  add(6,box(1,4.2,2,2,78,[198,50,62])+windows(1,4.2,2,2,78,.3,7));
+  add(10,box(4.3,4.4,2.2,2,52,[188,40,64])+windows(4.3,4.4,2.2,2,52,.15,11));
+  // Side Projects
+  add(13,box(10,1,2,2,112,[268,45,64])+windows(10,1,2,2,112,.55,5));
+  add(15.6,box(13,1,1.8,1.8,58,[290,40,66])+windows(13,1,1.8,1.8,58,.6,9));
+  add(15.5,box(10.2,4.6,1.8,1.8,70,[248,35,66])+windows(10.2,4.6,1.8,1.8,70,.1,13));
+  add(18.5,box(13.2,4.4,2,2,40,[275,30,70])+windows(13.2,4.4,2,2,40,.2,17));
+  // Haus & Technik: servers
+  add(12,box(1,10,2.4,1.8,46,[150,30,62])+windows(1,10,2.4,1.8,46,.4,21)+cyl(1.6,10.5,.32,96,46,[150,15,70]));
+  add(14.6,(()=>{let s='';[[4.3,10],[5.3,10],[5.3,11],[4.3,11]].forEach(p=>s+=line(P(...p),P(4.8,10.5,52),hsl(220,15,45),3));return s+cyl(4.8,10.5,.55,32,52,[200,30,64])})());
+  add(16.2,(()=>{const b1=P(2,13.6),b2=P(2.8,14.4),t=P(2.4,14,170),c=night?'#3a4257':'#6e7688';let s=line(b1,t,c,2.4)+line(b2,t,c,2.4);
+    for(let z=20;z<160;z+=24){const f=z/170;const a=[b1[0]+(t[0]-b1[0])*f,b1[1]+(t[1]+170-b1[1])*f-z],b=[b2[0]+(t[0]-b2[0])*f,b2[1]+(t[1]+170-b2[1])*f-z];s+=line(a,b,c,1.2)}
+    return s+`<circle cx="${t[0]}" cy="${t[1]}" r="4" fill="#59606f"/><g transform="translate(${t[0]+10},${t[1]+4})"><rect width="50" height="18" rx="9" fill="#2a2f3a"/><text x="25" y="13" text-anchor="middle" font-size="10" fill="#ff8b8b">offline</text></g>`})());
+  add(18,box(4.5,13,2,2,64,[160,35,62])+windows(4.5,13,2,2,64,.5,23));
+  // bench
+  add(16.2,box(6.3,9.4,.9,.26,7,[25,40,55]));
+  // Hobby: town hall
+  add(21.3,box(10,10,2.6,2,54,[38,25,80])+windows(10,10,2.6,2,54,.3,29)+box(10.5,10.4,1.6,1.2,18,[12,45,58],54)+(()=>{const p=P(12.4,10.2,72);return line(p,[p[0],p[1]-36],'#888',1.5)+`<rect x="${p[0]}" y="${p[1]-36}" width="16" height="10" fill="${hsl(212,70,55)}"/>`})());
+  add(22.6,(()=>{const y=12.45;let s=line(P(10.6,y),P(10.6,y,30),'#6b5a48',3)+line(P(11.6,y),P(11.6,y,30),'#6b5a48',3)+poly([P(10.5,y,16),P(11.7,y,16),P(11.7,y,40),P(10.5,y,40)],hsl(30,45,45));
+    [[10.62,'#ffe066'],[10.98,'#8be3c4'],[11.34,'#ffa8c5']].forEach(([u,c])=>s+=poly([P(u,y,22),P(u+.28,y,22),P(u+.28,y,34),P(u,y,34)],c));return s})());
+  // station + parcel + tank
+  add(29,box(12.6,14.6,3,1.1,10,[220,10,78])+[12.8,15.4].map(x=>line(P(x,15.5,10),P(x,15.5,40),'#77808f',2.5)).join('')+box(12.4,14.5,3.4,1.3,5,[205,40,55],40));
+  add(30,box(11.6,15.3,.45,.45,14,[30,55,60])+(()=>{const a=P(11.6,15.75,7),b=P(12.05,15.75,7);return line(a,b,'#fff',2)})());
+  add(29.6,cyl(15.7,14.2,.42,48,0,[220,8,40])+cyl(15.7,14.2,.42,20,0,[150,60,48])+(()=>{const [x,y]=P(15.7,14.2,58);return `<text x="${x}" y="${y}" text-anchor="middle" font-size="11" font-weight="600" fill="${night?'#cfd6e4':'#3a4252'}">41 %</text>`})());
+  // market billboards
+  add(14.2,(()=>{const y=7.5,x0=6.0,x1=7.0;let s=line(P(x0+.15,y),P(x0+.15,y,24),'#555',2)+line(P(x1-.15,y),P(x1-.15,y,24),'#555',2)+poly([P(x0,y,24),P(x1,y,24),P(x1,y,64),P(x0,y,64)],'#fff');
+    s+=poly([P(x0+.06,y,28),P(x1-.06,y,28),P(x1-.06,y,60),P(x0+.06,y,60)],night?'#2a3c7a':'#3b6fe0');
+    s+=poly([P(x0+.15,y,48),P(x0+.7,y,48),P(x0+.7,y,54),P(x0+.15,y,54)],'#fff')+poly([P(x0+.15,y,38),P(x0+.5,y,38),P(x0+.5,y,42),P(x0+.15,y,42)],'#ffffffaa');return s})());
+  // trees
+  [[0.4,7.8],[3,7.9],[6.5,3.4],[9.6,7.9],[15.5,7.6],[0.4,15.5],[3.8,15.6],[9.4,13.5],[15.5,10.2],[13.5,11.6],[7.8,15.5]].forEach(([x,y])=>add(x+y,tree(x,y,.9)));
+  // fireworks
+  if(!rain){const [fx,fy]=P(11,2,250);const cols=['#ff6b8a','#ffd166','#7bdff2'];
+    cols.forEach((c,k)=>{const ox=fx+(k-1)*46,oy=fy+(k%2)*28;let s='';for(let i=0;i<14;i++){const a=i/14*Math.PI*2;s+=line([ox+Math.cos(a)*10,oy+Math.sin(a)*10],[ox+Math.cos(a)*34,oy+Math.sin(a)*34],c,2.2)}
+      add(99,`<g class="anim fw" style="animation-delay:${k*.6}s">${s}</g>`)})}
+  // HA chimney steam
+  const [cx,cy]=P(1.6,10.5,142);[0,1,2].forEach(i=>add(99,`<circle class="anim smoke" style="animation-delay:${i*1.07}s" cx="${cx}" cy="${cy}" r="6" fill="${night?'#56607a':'#eef1f6'}"/>`));
+  // airship
+  add(100,(()=>{const [x,y]=P(12.5,6,300);return `<g class="bob"><ellipse cx="${x}" cy="${y}" rx="78" ry="24" fill="url(#ship)" ${night?'opacity=".7"':''}/><path d="M${x+64} ${y} l26 -18 v36z" fill="#7d8fbf"/><rect x="${x-18}" y="${y+22}" width="36" height="10" rx="4" fill="#3d4a6b"/><text x="${x-6}" y="${y+5}" text-anchor="middle" font-size="13" font-weight="700" fill="#3ecf8e">supabase</text></g>`})());
+  it.sort((a,b)=>a[0]-b[0]);
+  document.getElementById('city').innerHTML=it.map(i=>i[1]).join('');
+
+  // weather
+  let w='';
+  if(rain){w+=`<rect width="1200" height="780" fill="#5a6a85" opacity=".14"/>`;for(let i=0;i<90;i++){const x=(i*137)%1260,d=((i*53)%90)/100;w+=`<line class="drop" style="animation-delay:-${d}s" x1="${x}" y1="0" x2="${x-6}" y2="16" stroke="#9fb3d1" stroke-width="1.4" opacity=".6"/>`}}
+  document.getElementById('weather').innerHTML=w;
+
+  // badges
+  const B={1:P(0.4,7,0),2:P(2,2,150),3:P(4.4,1.8,82),4:null,5:null,6:null,7:null,8:null,9:P(-1.3,3.8,34),10:P(11.8,15.5,28),11:P(11,2,300),12:P(1.6,10.5,150),13:P(12.5,6,336),14:P(6.5,7.5,78),15:P(11.1,12.45,52),16:P(15.7,14.2,74),17:[180,60]};
+  window._B=B;drawBadges();
+}
+function person(x,y,z,col,s=1,extra=''){
+  const [a,b]=P(x,y,z),[ga,gb]=P(x,y,0);
+  return `<ellipse cx="${ga}" cy="${gb}" rx="${7*s}" ry="${3.2*s}" fill="#000" opacity=".18"/>
+  <rect x="${a-5*s}" y="${b-21*s}" width="${10*s}" height="${16*s}" rx="${5*s}" fill="${col}"/>
+  <rect x="${a}" y="${b-21*s}" width="${5*s}" height="${16*s}" rx="${3*s}" fill="#000" opacity=".12"/>
+  <circle cx="${a}" cy="${b-26*s}" r="${5*s}" fill="${night?'#c9b4a3':'#ffdcc4'}"/>${extra}`;
+}
+function frame(t){
+  t/=1000;
+  // moving train
+  const L=17.6,s0=(t*1.6)%(4*L);let wag=[];
+  for(let i=0;i<4;i++){let s=(s0-i*.85+4*L)%(4*L),seg=Math.floor(s/L),u=s%L-0.8,x,y,ax;
+    if(seg==0){x=u;y=-0.8;ax=1}else if(seg==1){x=16.8;y=u;ax=0}else if(seg==2){x=16-u;y=16.8;ax=1}else{x=-0.8;y=16-u;ax=0}
+    const col=i==0?[150,55,45]:[150,25,72];
+    wag.push([x+y,ax?box(x-.35,y-.18,.7,.36,16,col):box(x-.18,y-.35,.36,.7,16,col)])}
+  wag.sort((a,b)=>a[0]-b[0]);
+  const T=document.getElementById('trains');T.innerHTML=T.dataset.static+wag.map(w=>w[1]).join('');
+  if(!window._B)return;
+  const tp=s0<L?[s0-.8,-0.8]:s0<2*L?[16.8,s0-L-.8]:s0<3*L?[16-(s0-2*L),16.8]:[-0.8,16-(s0-3*L)];
+  window._B[8]=P(tp[0],tp[1],40);
+  // agents
+  const yy=2.4+(Math.sin(t*.45)+1)*1.9,dir=Math.cos(t*.45)>0?1:-1,bob=Math.abs(Math.sin(t*7))*2;
+  const crate=box(8.06,yy+.05*dir,.22,.22,8,[30,55,58],12+bob,false);
+  let a=person(8.25,yy,bob,'#3b6fe0',1,'')+crate;
+  const yy2=yy-.75*dir,bob2=Math.abs(Math.sin(t*9))*1.5;
+  a=person(8.5,yy2,bob2,'#7aa2ff',.65)+a;
+  const [wx,wy]=P(8.0,11.2,0);
+  a+=person(8.0,11.2,0,'#f08a24',1,`<g class="anim pulse"><rect x="${wx-12}" y="${wy-64}" width="24" height="24" rx="8" fill="#f08a24"/><path d="M${wx-4} ${wy-41} l4 6 l4 -6z" fill="#f08a24"/><text x="${wx}" y="${wy-46}" text-anchor="middle" font-size="16" font-weight="800" fill="#fff">!</text></g>`);
+  const [zx,zy]=P(6.7,9.5,30);
+  a+=person(6.7,9.52,5,'#8b93a6',1,[0,1,2].map(i=>`<text class="zz" style="animation-delay:${i*.85}s" x="${zx+8}" y="${zy-8}" font-size="${11+i}" font-weight="700" fill="${night?'#c6cee0':'#6c7486'}">z</text>`).join(''));
+  document.getElementById('agents').innerHTML=a;
+  const B=window._B;B[4]=P(8.25,yy,48);B[7]=P(8.5,yy2,32);B[5]=P(8.0,11.2,86);B[6]=P(6.7,9.5,58);
+  drawBadges();
+}
+let hl=0;
+function drawBadges(){
+  const B=window._B;let s='';
+  for(const k in B){if(!B[k])continue;const [x,y]=B[k];
+    s+=`<g class="badge${hl==k?' hl':''}" data-n="${k}"><circle cx="${x+16}" cy="${y-10}" r="11" fill="var(--accent)" stroke="#fff" stroke-width="2"/><text x="${x+16}" y="${y-6}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${k}</text></g>`}
+  document.getElementById('badges').innerHTML=s;
+}
+const lg=document.getElementById('legend');
+lg.innerHTML=LEG.map(([n,t,m,e])=>`<li data-n="${n}"><div class="n">${n}</div><div><b>${t}</b><span>${m}</span><br><i>${e}</i></div></li>`).join('');
+const setHl=n=>{hl=n;lg.querySelectorAll('li').forEach(l=>l.classList.toggle('hl',l.dataset.n==n))};
+lg.addEventListener('mouseover',e=>{const l=e.target.closest('li');if(l)setHl(l.dataset.n)});
+lg.addEventListener('mouseleave',()=>setHl(0));
+document.getElementById('badges').addEventListener('mouseover',e=>{const b=e.target.closest('.badge');if(b){setHl(b.dataset.n);lg.querySelector(`li[data-n="${b.dataset.n}"]`).scrollIntoView({block:'nearest',behavior:'smooth'})}});
+const tog=(on,off,fn)=>{document.getElementById(on).onclick=()=>{fn();document.getElementById(on).classList.add('on');document.getElementById(off).classList.remove('on');render()}};
+tog('bDay','bNight',()=>night=false);tog('bNight','bDay',()=>night=true);
+tog('bSun','bRain',()=>rain=false);tog('bRain','bSun',()=>rain=true);
+render();
+(function loop(t){frame(t);requestAnimationFrame(loop)})(0);
+</script>
+</body>
+</html>

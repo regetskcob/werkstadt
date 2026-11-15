@@ -1,0 +1,42 @@
+# Werkstadt
+
+Live view of my projects as a small isometric region: each repo is a town, Claude sessions walk around, commits into open-source cores show up as traffic, the latest releases orbit as satellites, and red CI brings a storm over just that town.
+
+## Run
+
+```sh
+python3 collector.py          # http://localhost:7777, TV mode: /?tv
+```
+
+`collector.py` uses only the Python standard library. It scans `~/dev` (depth 2) every 60 s with `git`, and polls the latest GitHub Actions run per active repo with `gh` every 3 min (read-only, triggers nothing). Settings: `werkstadt.json` (aliases, OSS cores, traffic links, intervals).
+
+## Claude sessions
+
+Merge `tool/hooks.json` into `~/.claude/settings.json`. Each hook pipes the event JSON to `tool/hook.sh`, which posts it to `localhost:7777/event` with a 1 s timeout and never blocks. Only session id, repo, event and tool name are kept, never prompts or file contents.
+
+## Autostart (macOS)
+
+```sh
+cp tool/de.kalkar.werkstadt.plist ~/Library/LaunchAgents/
+launchctl load ~/Library/LaunchAgents/de.kalkar.werkstadt.plist
+```
+
+## Home Assistant
+
+Add a Webpage dashboard/panel pointing to `http://<mac>.local:7777/?tv`. When the Mac sleeps, the page shows "Collector nicht erreichbar".
+
+## Mapping
+
+| Thing | Shown as |
+|---|---|
+| Repo, by files and commits (30 d) | metropolis / town / village |
+| Open-source core (`oss`) | harbour village with lighthouse |
+| Shared standard (`werk`) | factory |
+| Commits into a linked core | cars and trucks on the road |
+| Session working / waiting / idle | blue figure / orange "!" / grey "z" |
+| Subagents | small figures |
+| Releases ≤ 14 days | satellites |
+| Latest CI run failed | storm over that town |
+| Commits today | lit windows |
+
+`web/stadt-stilprobe.html` is the style draft for a per-town detail view (not wired to data yet).

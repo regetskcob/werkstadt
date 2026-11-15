@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Werkstadt-Collector: sammelt Repos, Releases, CI und Claude-Sitzungen und liefert sie an web/.
+
+Nur Standardbibliothek. Start: python3 collector.py  ->  http://localhost:7777
+Endpunkte: GET /api/state, POST /event (Claude-Code-Hooks), sonst statische Dateien aus web/.
+"""
+import json, os, subprocess, threading, time
+from datetime import datetime, timezone
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+CFG = json.loads((HERE / "werkstadt.json").read_text())
+LOCK = threading.Lock()
+STATE = {"repos": [], "links": [], "releases": [], "sessions": [], "updated": None}
+SESSIONS = {}  # session_id -> dict
+CI = {}        # repo name -> {"status","conclusion","name","at"}
+REPO_CACHE = {}  # cwd -> repo name
+
+
+def git(path, *args, timeout=20):
+    try:
+        return subprocess.run(["git", "-C", str(path), *args], capture_output=True, text=True,
+                              timeout=timeout).stdout.strip()
+    except Exception:
+        return ""
+
+
+def discover():
+    """Hauptcheckouts unter den Wurzeln (Tiefe 1 und 2), ohne Worktrees (.git ist dort eine Datei)."""
+    found = {}
+    for root in CFG["roots"]:
+        root = Path(os.path.expanduser(root))
+        for d in list(root.glob("*/")) + list(root.glob("*/*/")):
+            if not (d / ".git").is_dir() or d.name.startswith("wt-"):
+                continue
+            if d.name in CFG["skip"]:
+                continue
+            name = CFG["aliases"].get(d.name, d.name)
+            found[name] = d
+    return found
+
+
+def remote_slug(path):
+    url = git(path, "remote", "get-url", "origin")
+    if "github.com" not in url:
+        return None
+    slug = url.split("github.com")[-1].lstrip(":/")
+    return slug[:-4] if slug.endswith(".git") else slug
+
+
+def scan_repo(name, path):
+    files = len(git(path, "ls-files").splitlines())
+    c30 = int(git(path, "rev-list", "--count", "--all", "--since=30.days") or 0)
+    today = int(git(path, "rev-list", "--count", "--all", "--since=midnight") or 0)
+    wts = [l for l in git(path, "worktree", "list", "--porcelain").splitlines() if l.startswith("worktree ")]
+    tag = git(path, "for-each-ref", "--sort=-creatordate", "--count=1",
+              "--format=%(refname:short)|%(creatordate:unix)", "refs/tags")
+    release = None
+    if "|" in tag:
+        t, ts = tag.split("|")
+        release = {"repo": name, "version": t, "age_days": round((time.time() - int(ts)) / 86400, 1)}
+    if name in CFG["oss"]:
+        tier = "oss"
+    elif name in CFG["werk"]:
+        tier = "werk"
+    elif files > 1000 or c30 > 500:
+        tier = "gross"
+    elif files >= 400:
+        tier = "stadt"
+    else:
+        tier = "dorf"
+    return {"id": name, "name": name, "path": str(path), "slug": remote_slug(path), "tier": tier,
+            "files": files, "commits": c30, "today": today, "worktrees": max(0, len(wts) - 1),
+            "release": release}
+
+
+def scan_git():
+    repos = discover()
+    data = [scan_repo(n, p) for n, p in sorted(repos.items())]
+    data = [r for r in data if r["files"] > 0]
+    by = {r["id"]: r for r in data}
+    links = []
+    pairs = [(a, b) for a, b in CFG["links"] if a in by and b in by]
+    for a, b in pairs:
+        # Verkehr = Commits im Ziel der letzten 30 Tage, verteilt auf alle Zubringer
+        share = sum(1 for _, t in pairs if t == b)
+        links.append([a, b, round(by[b]["commits"] / share), 0.5 if by[b]["tier"] == "oss" else 0])
+    rel = sorted((r["release"] for r in data if r["release"] and r["release"]["age_days"] <= 14),
+                 key=lambda x: x["age_days"])[:8]
+    with LOCK:
+        STATE.update(repos=data, links=links, releases=rel)
+
+
+def scan_ci():
+    with LOCK:
+        repos = [r for r in STATE["repos"] if r["slug"] and r["commits"] > 0]
+    for r in repos:
+        try:
+            out = subprocess.run(["gh", "run", "list", "-R", r["slug"], "-L", "1", "--json",
+                                  "status,conclusion,workflowName,updatedAt"],
+                                 capture_output=True, text=True, timeout=20).stdout
+            runs = json.loads(out or "[]")
+        except Exception:
+            runs = []
+        if runs:
+            CI[r["id"]] = {"status": runs[0]["status"], "conclusion": runs[0]["conclusion"],
+                           "name": runs[0]["workflowName"], "at": runs[0]["updatedAt"]}
+
+
+def repo_for_cwd(cwd):
+    if cwd in REPO_CACHE:
+        return REPO_CACHE[cwd]
+    common = git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    name = None
+    if common:
+        d = Path(common).parent.name
+        name = CFG["aliases"].get(d, d)
+    REPO_CACHE[cwd] = name
+    return name
+
+
+def on_event(ev):
+    sid = ev.get("session_id")
+    if not sid:
+        return
+    kind = ev.get("hook_event_name", "")
+    now = time.time()
+    with LOCK:
+        s = SESSIONS.setdefault(sid, {"id": sid[:8], "state": "idle", "tool": None, "subagents": 0})
+        s["repo"] = repo_for_cwd(ev.get("cwd") or "") or s.get("repo")
+        s["seen"] = now
+        if kind == "SessionEnd":
+            SESSIONS.pop(sid, None)
+        elif kind in ("PreToolUse", "PostToolUse", "UserPromptSubmit"):
+            s["state"], s["tool"] = "working", ev.get("tool_name") or s.get("tool")
+        elif kind == "Notification":
+            s["state"] = "waiting"
+        elif kind == "Stop":
+            s["state"], s["subagents"] = "idle", 0
+        elif kind == "SubagentStart":
+            s["subagents"] += 1
+        elif kind == "SubagentStop":
+            s["subagents"] = max(0, s["subagents"] - 1)
+
+
+def snapshot():
+    now = time.time()
+    with LOCK:
+        for k in [k for k, v in SESSIONS.items() if now - v["seen"] > 4 * 3600]:
+            SESSIONS.pop(k)
+        sess = [dict(v) for v in SESSIONS.values() if v.get("repo")]
+        repos = []
+        for r in STATE["repos"]:
+            r = dict(r)
+            r["ci"] = CI.get(r["id"])
+            repos.append(r)
+        return {"repos": repos, "links": STATE["links"], "releases": STATE["releases"],
+                "sessions": sess, "updated": datetime.now(timezone.utc).isoformat()}
+
+
+def loop(fn, every):
+    while True:
+        try:
+            fn()
+        except Exception as e:  # weiterlaufen, aber sichtbar
+            print("Fehler in", fn.__name__, e, flush=True)
+        time.sleep(every)
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=str(HERE / "web"), **k)
+
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        if self.path.startswith("/api/state"):
+            body = json.dumps(snapshot()).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+        else:
+            super().do_GET()
+
+    def do_POST(self):
+        if self.path != "/event":
+            self.send_error(404)
+            return
+        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            on_event(json.loads(self.rfile.read(n) or b"{}"))
+        except Exception:
+            pass
+        self.send_response(204)
+        self.end_headers()
+
+
+if __name__ == "__main__":
+    scan_git()
+    threading.Thread(target=loop, args=(scan_git, CFG["git_poll_seconds"]), daemon=True).start()
+    threading.Thread(target=loop, args=(scan_ci, CFG["ci_poll_seconds"]), daemon=True).start()
+    host = os.environ.get("WERKSTADT_HOST", "0.0.0.0")
+    print(f"Werkstadt läuft auf http://localhost:{CFG['port']}", flush=True)
+    ThreadingHTTPServer((host, CFG["port"]), Handler).serve_forever()
