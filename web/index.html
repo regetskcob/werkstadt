@@ -11,9 +11,11 @@ canvas{display:block;width:100vw;height:100vh}
 #bar button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:7px 12px;background:#fffffff0;color:#222;box-shadow:0 2px 0 #0003;cursor:pointer}
 #bar button.on{background:#f2c230}
 #card,#legend{position:fixed;left:12px;bottom:54px;max-width:340px;background:#fffffff5;border-radius:14px;padding:12px 14px;box-shadow:0 3px 0 #0003,0 8px 24px #0002;color:#222;display:none}
-#ticker{position:fixed;left:12px;right:12px;bottom:10px;background:#fffffff0;border-radius:12px;padding:7px 12px;box-shadow:0 3px 0 #0003;color:#222;display:none;font-size:12px;gap:18px;align-items:center}
-#ticker div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 0;min-width:0}
-#ticker .h{flex:none;font-weight:700;color:#666}
+#ticker{position:fixed;left:12px;right:12px;bottom:10px;background:#fffffff0;border-radius:12px;padding:7px 0;box-shadow:0 3px 0 #0003;color:#222;display:none;font-size:12.5px;overflow:hidden;white-space:nowrap}
+#ticker .track{display:inline-block;animation:tick linear infinite;will-change:transform}
+#ticker .it{display:inline-block;margin-right:42px}
+#ticker .it::before{content:'●';color:var(--c);margin-right:7px}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 #legend{left:auto;right:12px;top:56px;bottom:auto;max-height:calc(100vh - 80px);overflow:auto;width:320px}
 #card b,#legend b{font-size:14px}
 #card .k,#legend .k{color:#666}
@@ -428,9 +430,14 @@ function ingest(evs){const now=Date.now()/1000;let delay=0;const ord=[...evs].so
     if(!pts)pts=perimRoute(dst);
     CARS[e.id]={pts,len:polyLen(pts),col:colOf(e.from||e.repo),truck,start:now+delay};delay+=1.2}
   renderTicker()}
-function renderTicker(){const el=document.getElementById('ticker');const ev=[...(ST.events||[])].sort((a,b)=>b.at-a.at).slice(0,innerWidth<900?2:innerWidth<1300?3:4);
-  el.style.display=ev.length?'flex':'none';
-  el.innerHTML='<span class="h">Commits</span>'+ev.map(e=>`<div><span class="k">${new Date(e.at*1000).toLocaleTimeString('de',{hour:'2-digit',minute:'2-digit'})}</span> ${e.from?e.from+' → ':''}<b>${e.repo}</b> ${e.msg.replace(/</g,'&lt;')}</div>`).join('')}
+let tickKey='';
+function renderTicker(){const el=document.getElementById('ticker');const ev=[...(ST.events||[])].sort((a,b)=>b.at-a.at).slice(0,12);
+  const key=ev.map(e=>e.id).join();if(key==tickKey)return;tickKey=key;   // nur bei neuen Commits neu aufbauen, sonst läuft das Band weiter
+  el.style.display=ev.length?'block':'none';if(!ev.length)return;
+  const one=ev.map(e=>`<span class="it" style="--c:${colOf(e.from||e.repo)}"><span class="k">${new Date(e.at*1000).toLocaleTimeString('de',{hour:'2-digit',minute:'2-digit'})}</span> ${e.from?e.from+' → ':''}<b>${e.repo}</b> ${e.msg.replace(/</g,'&lt;')}</span>`).join('');
+  let rep=one;el.innerHTML=`<span class="track">${one}</span>`;const tr=el.firstChild,w1=tr.offsetWidth;
+  for(let n=1;n*w1<el.offsetWidth+50;n++)rep+=one;      // bei wenigen Commits wiederholen, bis das Band die Breite füllt
+  tr.innerHTML=rep+rep;tr.style.animationDuration=(tr.offsetWidth/2/55)+'s'}
 async function poll(){const s=document.getElementById('status');try{const st=await (await fetch('/api/state',{cache:'no-store'})).json();
   const key=JSON.stringify([st.repos.map(r=>[r.id,r.tier,r.worktrees,r.today>0]),st.links]);ST=st;
   if(key!=lastKey){lastKey=key;layout()}
