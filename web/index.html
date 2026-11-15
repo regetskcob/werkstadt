@@ -437,7 +437,7 @@ function renderTicker(){const el=document.getElementById('ticker');const ev=[...
   const one=ev.map(e=>`<span class="it" style="--c:${colOf(e.from||e.repo)}"><span class="k">${new Date(e.at*1000).toLocaleTimeString('de',{hour:'2-digit',minute:'2-digit'})}</span> ${e.from?e.from+' → ':''}<b>${e.repo}</b> ${e.msg.replace(/</g,'&lt;')}</span>`).join('');
   let rep=one;el.innerHTML=`<span class="track">${one}</span>`;const tr=el.firstChild,w1=tr.offsetWidth;
   for(let n=1;n*w1<el.offsetWidth+50;n++)rep+=one;      // bei wenigen Commits wiederholen, bis das Band die Breite füllt
-  tr.innerHTML=rep+rep;tr.style.animationDuration=(tr.offsetWidth/2/55)+'s'}
+  tr.innerHTML=rep+rep;tr.style.animationDuration=(tr.offsetWidth/2/32)+'s'}
 async function poll(){const s=document.getElementById('status');try{const st=await (await fetch('/api/state',{cache:'no-store'})).json();
   const key=JSON.stringify([st.repos.map(r=>[r.id,r.tier,r.worktrees,r.today>0]),st.links]);ST=st;
   if(key!=lastKey){lastKey=key;layout()}
