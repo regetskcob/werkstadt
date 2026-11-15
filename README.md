@@ -23,7 +23,14 @@ launchctl load ~/Library/LaunchAgents/de.kalkar.werkstadt.plist
 
 ## Home Assistant
 
-Add a Webpage dashboard/panel pointing to `http://<mac>.local:7777/?tv`. When the Mac sleeps, the page shows "Collector nicht erreichbar".
+- Dashboard `werk-stadt` (sidebar "Werkstadt", admins only): one panel view with an iframe on `http://BoWa-MacBook.local:7777/?tv`. Works when HA is opened over plain http in the home network; over https (remote access) browsers block the http iframe.
+- `input_number.werkstadt_wartende_sitzungen`: number of sessions waiting for input. The collector posts it to a local-only HA webhook whenever it changes (automation "Werkstadt: wartende Sitzungen übernehmen"). Address and webhook id live in `werkstadt.local.json` (not in git):
+
+```json
+{"home_assistant": {"url": "http://<ha-host>:8123", "webhook_id": "<id>"}}
+```
+
+The collector calls `curl` for this because macOS blocks Python under launchd from the local network.
 
 ## Mapping
 

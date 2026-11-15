@@ -11,6 +11,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CFG = json.loads((HERE / "werkstadt.json").read_text())
+_local = HERE / "werkstadt.local.json"  # nicht im Repo: HA-Adresse und Webhook-ID
+if _local.exists():
+    CFG.update(json.loads(_local.read_text()))
+_last_waiting = None
 LOCK = threading.Lock()
 STATE = {"repos": [], "links": [], "releases": [], "sessions": [], "updated": None}
 SESSIONS = {}  # session_id -> dict
@@ -142,6 +146,29 @@ def on_event(ev):
             s["subagents"] += 1
         elif kind == "SubagentStop":
             s["subagents"] = max(0, s["subagents"] - 1)
+        waiting = sum(1 for v in SESSIONS.values() if v["state"] == "waiting")
+    push_waiting(waiting)
+
+
+def push_waiting(n):
+    """Meldet die Zahl wartender Sitzungen an Home Assistant (nur bei Änderung)."""
+    global _last_waiting
+    ha = CFG.get("home_assistant")
+    if not ha or n == _last_waiting:
+        return
+    _last_waiting = n
+    # curl statt urllib: macOS verweigert Python unter launchd den Zugriff aufs lokale Netz
+    cmd = ["curl", "-s", "-m", "3", "-X", "POST", "-H", "Content-Type: application/json",
+           "-d", json.dumps({"waiting": n}), f"{ha['url']}/api/webhook/{ha['webhook_id']}"]
+    threading.Thread(target=lambda: _quiet(subprocess.run, cmd, capture_output=True, timeout=5),
+                     daemon=True).start()
+
+
+def _quiet(fn, *a, **k):
+    try:
+        fn(*a, **k)
+    except Exception as e:
+        print("HA nicht erreichbar:", e, flush=True)
 
 
 def snapshot():
