@@ -48,6 +48,6 @@ The collector calls `curl` for this because macOS blocks Python under launchd fr
 | Subagents | small figures |
 | Releases ≤ 14 days | satellites |
 | Latest CI run failed | storm over that town |
-| Commits today | lit windows |
+| Activity: session working or commit < 30 min (hot), uncommitted changes or commit < 3 h (warm) | crane turning fast + beacon, most lights at night; crane slow, some lights; otherwise dark |
 
 `web/region-iso.html` is the earlier isometric version, `web/stadt-stilprobe.html` the style draft for a per-town detail view (not wired to data yet).

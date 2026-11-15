@@ -60,6 +60,11 @@ def scan_repo(name, path):
     c30 = int(git(path, "rev-list", "--count", "--all", "--since=30.days") or 0)
     today = int(git(path, "rev-list", "--count", "--all", "--since=midnight") or 0)
     wts = [l for l in git(path, "worktree", "list", "--porcelain").splitlines() if l.startswith("worktree ")]
+    # Offene Änderungen im Hauptcheckout und in allen Worktrees
+    dirty = 0
+    for w in wts:
+        dirty += len(git(w.split(" ", 1)[1], "status", "--porcelain").splitlines())
+    last = git(path, "log", "--all", "-1", "--format=%ct")
     tag = git(path, "for-each-ref", "--sort=-creatordate", "--count=1",
               "--format=%(refname:short)|%(creatordate:unix)", "refs/tags")
     release = None
@@ -77,7 +82,8 @@ def scan_repo(name, path):
     else:
         tier = "dorf"
     return {"id": name, "name": name, "path": str(path), "slug": remote_slug(path), "tier": tier,
-            "files": files, "commits": c30, "today": today, "worktrees": max(0, len(wts) - 1),
+            "files": files, "commits": c30, "today": today, "dirty": dirty,
+            "last_commit": int(last) if last else 0, "worktrees": max(0, len(wts) - 1),
             "release": release}
 
 
