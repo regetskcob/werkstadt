@@ -1,6 +1,6 @@
 # Werkstadt
 
-Live view of my projects as a small isometric region: each repo is a town, Claude sessions walk around, commits into open-source cores show up as traffic, the latest releases orbit as satellites, and red CI brings a storm over just that town.
+Live view of my projects as a full-screen top-down toy-brick town: each repo is a town, Claude sessions walk around, commits into open-source cores show up as traffic, the latest releases orbit as satellites, and red CI brings a storm over just that town.
 
 ## Run
 
@@ -9,6 +9,10 @@ python3 collector.py          # http://localhost:7777, TV mode: /?tv
 ```
 
 `collector.py` uses only the Python standard library. It scans `~/dev` (depth 2) every 60 s with `git`, and polls the latest GitHub Actions run per active repo with `gh` every 3 min (read-only, triggers nothing). Settings: `werkstadt.json` (aliases, OSS cores, traffic links, intervals).
+
+## Docker harbour
+
+Containers on the quay, images as ships. The collector runs `docker ps -a` and `docker images` every 60 s; set `"docker_hosts": ["ssh://user@nas"]` in `werkstadt.local.json` for remote hosts. Without Docker the harbour stays empty.
 
 ## Claude sessions
 
@@ -46,4 +50,4 @@ The collector calls `curl` for this because macOS blocks Python under launchd fr
 | Latest CI run failed | storm over that town |
 | Commits today | lit windows |
 
-`web/stadt-stilprobe.html` is the style draft for a per-town detail view (not wired to data yet).
+`web/region-iso.html` is the earlier isometric version, `web/stadt-stilprobe.html` the style draft for a per-town detail view (not wired to data yet).

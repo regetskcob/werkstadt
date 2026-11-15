@@ -16,7 +16,7 @@ if _local.exists():
     CFG.update(json.loads(_local.read_text()))
 _last_waiting = None
 LOCK = threading.Lock()
-STATE = {"repos": [], "links": [], "releases": [], "sessions": [], "updated": None}
+STATE = {"repos": [], "links": [], "releases": [], "sessions": [], "docker": None, "updated": None}
 SESSIONS = {}  # session_id -> dict
 CI = {}        # repo name -> {"status","conclusion","name","at"}
 REPO_CACHE = {}  # cwd -> repo name
@@ -112,6 +112,34 @@ def scan_ci():
                            "name": runs[0]["workflowName"], "at": runs[0]["updatedAt"]}
 
 
+def scan_docker():
+    """Container und Images aller konfigurierten Docker-Hosts (lokal oder z. B. ssh://nas)."""
+    hosts = CFG.get("docker_hosts") or [None]
+    containers, images, found = [], [], False
+    for h in hosts:
+        base = ["docker"] + (["-H", h] if h else [])
+        try:
+            ps = subprocess.run(base + ["ps", "-a", "--format", "{{json .}}"], capture_output=True,
+                                text=True, timeout=20)
+            im = subprocess.run(base + ["images", "--format", "{{json .}}"], capture_output=True,
+                                text=True, timeout=20)
+        except Exception:
+            continue
+        if ps.returncode != 0:
+            continue
+        found = True
+        for l in ps.stdout.splitlines():
+            c = json.loads(l)
+            containers.append({"name": c.get("Names"), "image": c.get("Image"), "state": c.get("State"),
+                               "status": c.get("Status"), "host": h or "local"})
+        for l in im.stdout.splitlines():
+            i = json.loads(l)
+            images.append({"repo": i.get("Repository"), "tag": i.get("Tag"), "size": i.get("Size"),
+                           "created": i.get("CreatedSince"), "host": h or "local"})
+    with LOCK:
+        STATE["docker"] = {"containers": containers, "images": images} if found else None
+
+
 def repo_for_cwd(cwd):
     if cwd in REPO_CACHE:
         return REPO_CACHE[cwd]
@@ -183,6 +211,7 @@ def snapshot():
             r["ci"] = CI.get(r["id"])
             repos.append(r)
         return {"repos": repos, "links": STATE["links"], "releases": STATE["releases"],
+                "docker": STATE["docker"],
                 "sessions": sess, "updated": datetime.now(timezone.utc).isoformat()}
 
 
@@ -231,6 +260,7 @@ if __name__ == "__main__":
     scan_git()
     threading.Thread(target=loop, args=(scan_git, CFG["git_poll_seconds"]), daemon=True).start()
     threading.Thread(target=loop, args=(scan_ci, CFG["ci_poll_seconds"]), daemon=True).start()
+    threading.Thread(target=loop, args=(scan_docker, 60), daemon=True).start()
     host = os.environ.get("WERKSTADT_HOST", "0.0.0.0")
     print(f"Werkstadt läuft auf http://localhost:{CFG['port']}", flush=True)
     ThreadingHTTPServer((host, CFG["port"]), Handler).serve_forever()
