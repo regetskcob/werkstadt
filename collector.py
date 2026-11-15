@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Werkstadt-Collector: sammelt Repos, Releases, CI und Claude-Sitzungen und liefert sie an web/.
 
-Nur Standardbibliothek. Start: python3 collector.py  ->  http://localhost:7777
+Nur Standardbibliothek. Einrichtung: python3 setup.py. Start: python3 collector.py  ->  http://localhost:7777
 Endpunkte: GET /api/state, POST /event (Claude-Code-Hooks), sonst statische Dateien aus web/.
 """
 import json, os, subprocess, threading, time
@@ -10,10 +10,12 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-CFG = json.loads((HERE / "werkstadt.json").read_text())
-_local = HERE / "werkstadt.local.json"  # nicht im Repo: HA-Adresse und Webhook-ID
-if _local.exists():
-    CFG.update(json.loads(_local.read_text()))
+DEFAULTS = {"roots": ["~/dev"], "host": "127.0.0.1", "port": 7777, "aliases": {}, "skip": [], "oss": [],
+            "werk": [], "links": [], "docker_hosts": [], "ci_poll_seconds": 90, "git_poll_seconds": 60}
+CONFIG_FILE = HERE / "werkstadt.local.json"  # nicht im Repo; legt setup.py an
+CFG = dict(DEFAULTS)
+if CONFIG_FILE.exists():
+    CFG.update(json.loads(CONFIG_FILE.read_text()))
 _last_waiting = None
 LOCK = threading.Lock()
 STATE = {"repos": [], "links": [], "releases": [], "sessions": [], "docker": None, "updated": None}
@@ -384,6 +386,8 @@ if __name__ == "__main__":
     threading.Thread(target=loop, args=(scan_ci, CFG["ci_poll_seconds"]), daemon=True).start()
     threading.Thread(target=loop, args=(scan_docker, 60), daemon=True).start()
     threading.Thread(target=loop, args=(scan_images, 900), daemon=True).start()
-    host = os.environ.get("WERKSTADT_HOST", "0.0.0.0")
+    host = os.environ.get("WERKSTADT_HOST", CFG["host"])
+    if not CONFIG_FILE.exists():
+        print("Keine werkstadt.local.json gefunden, nutze Standardwerte. Einrichtung: python3 setup.py", flush=True)
     print(f"Werkstadt läuft auf http://localhost:{CFG['port']}", flush=True)
     ThreadingHTTPServer((host, CFG["port"]), Handler).serve_forever()
