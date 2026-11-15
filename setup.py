@@ -250,7 +250,9 @@ def main():
     roots = cfg.get("roots") or guess_roots()
     if not auto:
         roots = [r.strip() for r in ask(t("Ordner, mehrere mit Komma", "Folders, comma separated"), ", ".join(roots)).split(",") if r.strip()]
-    repos = find_repos(roots)
+    folders = find_repos(roots)
+    aliases = cfg.get("aliases", {})
+    repos = {aliases.get(n, n): p for n, p in folders.items()}  # Namen wie auf der Karte
     print("  " + t(f"{len(repos)} Repos gefunden", f"found {len(repos)} repos") + (": " + ", ".join(sorted(repos)[:12]) + (" …" if len(repos) > 12 else "") if repos else ""))
     if not repos and not auto and not yes(t("Trotzdem weiter?", "Continue anyway?"), False):
         return
@@ -261,7 +263,7 @@ def main():
         oss = public_repos(repos)
     if not auto:
         head(t("2. Was soll wie erscheinen?", "2. What should show up, and how?"))
-        skip = names(ask(t("Repos ausblenden (Namen, Komma)", "Hide repos (names, comma)"), ", ".join(skip)), repos)
+        skip = names(ask(t("Repos ausblenden (Ordnernamen, Komma)", "Hide repos (folder names, comma)"), ", ".join(skip)), folders)
         oss = names(ask(t("Open-Source-Kerne (Leuchtturm am Rand)", "Open-source cores (lighthouse at the edge)"), ", ".join(oss)), repos)
         werk = names(ask(t("Gemeinsame Werkzeug-Repos (Fabrik)", "Shared tooling repos (factory)"), ", ".join(werk)), repos)
         print(t("  Straßen: Welches Repo liefert Änderungen in welches? Form: quelle>ziel, quelle>ziel",
@@ -280,7 +282,12 @@ def main():
     ha = cfg.get("home_assistant")
     if not auto:
         head(t("3. Erreichbarkeit", "3. Access"))
-        port = int(ask("Port", str(port)))
+        while True:
+            answer = ask("Port", str(port))
+            if answer.isdigit() and 0 < int(answer) < 65536:
+                port = int(answer)
+                break
+            print("  " + t("Bitte eine Zahl zwischen 1 und 65535.", "Please enter a number between 1 and 65535."))
         lan = yes(t("Im Heimnetz erreichbar machen (Tablet, Home Assistant)? Sonst nur auf diesem Rechner.",
                     "Make it reachable in your home network (tablet, Home Assistant)? Otherwise this machine only."), host != "127.0.0.1")
         host = "0.0.0.0" if lan else "127.0.0.1"
@@ -288,7 +295,7 @@ def main():
                          "Report the number of waiting Claude sessions to Home Assistant?"), bool(ha)):
             url = ask(t("Adresse von Home Assistant", "Home Assistant address"), (ha or {}).get("url", "http://homeassistant.local:8123")).rstrip("/")
             ha = {"url": url, "webhook_id": (ha or {}).get("webhook_id") or "werkstadt-" + secrets.token_hex(12)}
-        elif not lan:
+        else:
             ha = None
 
     cfg.update(roots=roots, skip=skip, oss=oss, werk=werk, links=links, port=port, host=host)
