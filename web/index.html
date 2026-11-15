@@ -76,43 +76,47 @@ function layout(){
   DPR=window.devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;
   const repos=visibleRepos(),inner=repos.filter(r=>['gross','stadt','werk'].includes(r.tier)),outer=repos.filter(r=>!['gross','stadt','werk'].includes(r.tier));
   const need=inner.reduce((a,r)=>a+(r.tier=='gross'?4:r.tier=='stadt'?2:1),0)+1;
-  for(T=34;T>=10;T--){cols=Math.floor(W/T);rows=Math.floor(H/T);
-    G.nc=Math.floor((cols-2*(B+6)-1)/(B+1));G.nr=Math.floor((rows-(B+6)-8)/(B+1));if(G.nc<2||G.nr<2)continue;
-    const gw=G.nc*(B+1)+1,gh=G.nr*(B+1)+1,side=Math.floor((gh-B)/(B+2))+1,top=Math.floor((gw-B)/(B+2))+1;
-    if(G.nc*G.nr>=need&&2*side+top>=outer.length)break}
+  const cap=(nc,nr)=>{const gw=nc*(B+1)+1,gh=nr*(B+1)+1;return 2*(Math.floor((gh-B)/(B+2))+1)+Math.floor((gw-B)/(B+2))+1};
+  let best=null;
+  for(let nc=2;nc<=10;nc++)for(let nr=2;nr<=6;nr++){const over=Math.max(0,outer.length-cap(nc,nr));if(nc*nr<need+over)continue;
+    const gw=nc*(B+1)+1,gh=nr*(B+1)+1,t=Math.min(34,Math.floor(W/(gw+2*(B+6))),Math.floor(H/(gh+B+6+9)));
+    const waste=nc*nr-need-over,score=t*(1-.04*waste);if(!best||score>best.score)best={t,nc,nr,score}}
+  if(!best)best={t:10,nc:Math.max(2,Math.floor((W/10-2*(B+6)-1)/(B+1))),nr:Math.max(2,Math.floor((H/10-(B+6)-9)/(B+1)))};
+  T=Math.max(10,best.t);G.nc=best.nc;G.nr=best.nr;cols=Math.floor(W/T);rows=Math.floor(H/T);
   offX=Math.floor((W-cols*T)/2);offY=Math.floor((H-rows*T)/2);
   G.gw=G.nc*(B+1)+1;G.gh=G.nr*(B+1)+1;
   G.ox=Math.floor((cols-G.gw)/2);G.oy=B+5;
   G.ring={x0:G.ox-2,y0:G.oy-2,x1:G.ox+G.gw+1,y1:G.oy+G.gh+1};
   G.quayY=G.ring.y1+2;G.waterY=G.quayY+2;G.hx=G.ox+(B+1)*Math.floor(G.nc/2);
-  const occ=Array.from({length:G.nr},()=>Array(G.nc).fill(null));
-  const order={gross:0,stadt:1,werk:2};
-  const cx=(G.nc-1)/2,cy=(G.nr-1)/2;G.plots=[];G.overflow=0;
-  for(const r of [...inner].sort((a,b)=>order[a.tier]-order[b.tier]||b.files-a.files)){
-    const sizes=r.tier=='gross'?[[2,2],[2,1]]:r.tier=='stadt'?[[2,1],[1,2],[1,1]]:[[1,1]];let placed=false;
-    for(const [sw,sh] of sizes){
-      const cand=[];for(let y=0;y+sh<=G.nr;y++)for(let x=0;x+sw<=G.nc;x++)cand.push([x,y]);
-      cand.sort((a,b)=>Math.hypot(a[0]+sw/2-.5-cx,a[1]+sh/2-.5-cy)-Math.hypot(b[0]+sw/2-.5-cx,b[1]+sh/2-.5-cy));
-      for(const [x,y] of cand){let ok=true;for(let j=0;j<sh&&ok;j++)for(let i=0;i<sw;i++)if(occ[y+j][x+i])ok=false;
-        if(ok){const p={r,c:x,rw:y,sw,sh};for(let j=0;j<sh;j++)for(let i=0;i<sw;i++)occ[y+j][x+i]=p;G.plots.push(p);placed=true;break}}
-      if(placed)break}
-    if(!placed)G.overflow++}
-  for(let y=0;y<G.nr;y++)for(let x=0;x<G.nc;x++)if(!occ[y][x]){const p={park:true,c:x,rw:y,sw:1,sh:1};occ[y][x]=p;G.plots.push(p)}
-  G.plots.forEach(p=>{p.tx=G.ox+p.c*(B+1)+1;p.ty=G.oy+p.rw*(B+1)+1;p.tw=p.sw*(B+1)-1;p.th=p.sh*(B+1)-1;
-    p.door=[p.tx+Math.floor(p.tw/2),p.ty+p.th];p.inside=[p.door[0],p.door[1]-1]});
+  G.plots=[];G.overflow=0;G.spurs=[];
   // Außenorte: links/rechts an den Seiten, oben in einer Reihe; Kerne möglichst unten (nah am Hafen)
-  const slots=[];
-  for(let y=G.oy;y+B<=G.oy+G.gh;y+=B+2){slots.push({side:'l',tx:1,ty:y});slots.push({side:'r',tx:cols-1-B,ty:y})}
-  for(let x=G.ox;x+B<=G.ox+G.gw;x+=B+2)slots.push({side:'t',tx:x,ty:1});
-  const free=[...slots];const pick=pref=>{free.sort(pref);return free.shift()};
-  const osOrd=[...outer].sort((a,b)=>(a.tier=='oss'?0:1)-(b.tier=='oss'?0:1)||b.files-a.files);G.spurs=[];
-  for(const r of osOrd){if(!free.length){G.overflow++;continue}
+  const free=[];
+  for(let y=G.oy;y+B<=G.oy+G.gh;y+=B+2){free.push({side:'l',tx:G.ox-B-6,ty:y});free.push({side:'r',tx:G.ox+G.gw+6,ty:y})}
+  for(let x=G.ox;x+B<=G.ox+G.gw;x+=B+2)free.push({side:'t',tx:x,ty:1});
+  const pick=pref=>{free.sort(pref);return free.shift()};const inward=[];
+  for(const r of [...outer].sort((a,b)=>(a.tier=='oss'?0:1)-(b.tier=='oss'?0:1)||b.files-a.files)){if(!free.length){inward.push(r);continue}
     const s0=pick(r.tier=='oss'?(a,b)=>(a.side=='t')-(b.side=='t')||b.ty-a.ty:(a,b)=>(a.side=='t'?0:1)-(b.side=='t'?0:1)||a.ty-b.ty);
     const p={r,tx:s0.tx,ty:s0.ty,tw:B,th:B,side:s0.side,outer:true};
     if(s0.side=='l'){p.door=[p.tx+B,p.ty+1];p.inside=[p.tx+B-1,p.ty+1];p.road=[[p.tx+B,p.ty+1],[G.ox,p.ty+1]];p.spur={x0:(p.tx+B)*T,y0:(p.ty+3.5)*T,x1:(G.ring.x0+.5)*T,y1:(p.ty+3.5)*T}}
     else if(s0.side=='r'){p.door=[p.tx-1,p.ty+1];p.inside=[p.tx,p.ty+1];p.road=[[G.ox+G.gw-1,p.ty+1],[p.tx-1,p.ty+1]];p.spur={x0:p.tx*T,y0:(p.ty+3.5)*T,x1:(G.ring.x1+.5)*T,y1:(p.ty+3.5)*T}}
     else{p.door=[p.tx+1,p.ty+B];p.inside=[p.tx+1,p.ty+B-1];p.road=[[p.tx+1,p.ty+B],[p.tx+1,G.oy]];p.spur={x0:(p.tx+3.5)*T,y0:(p.ty+B)*T,x1:(p.tx+3.5)*T,y1:(G.ring.y0+.5)*T}}
     G.plots.push(p);G.spurs.push({p,...p.spur,col:colOf(r.id)})}
+  // Blöcke im Ring: groß zuerst zur Mitte, übrige Außenorte in freie Blöcke, Rest wird Park
+  const occ=Array.from({length:G.nr},()=>Array(G.nc).fill(null));
+  const order={gross:0,stadt:1,werk:2,oss:3,dorf:4},cx=(G.nc-1)/2,cy=(G.nr-1)/2;
+  for(const r of [...inner,...inward].sort((a,b)=>order[a.tier]-order[b.tier]||b.files-a.files)){
+    const sizes=r.tier=='gross'?[[2,2],[2,1],[1,1]]:r.tier=='stadt'?[[2,1],[1,2],[1,1]]:[[1,1]];let placed=false;
+    for(const [sw,sh] of sizes){
+      const cand=[];for(let y=0;y+sh<=G.nr;y++)for(let x=0;x+sw<=G.nc;x++)cand.push([x,y]);
+      const dist=a=>Math.hypot(a[0]+sw/2-.5-cx,a[1]+sh/2-.5-cy);
+      cand.sort((a,b)=>sw*sh>1?dist(a)-dist(b):dist(b)-dist(a));
+      for(const [x,y] of cand){let ok=true;for(let j=0;j<sh&&ok;j++)for(let i=0;i<sw;i++)if(occ[y+j][x+i])ok=false;
+        if(ok){const q={r,c:x,rw:y,sw,sh};for(let j=0;j<sh;j++)for(let i=0;i<sw;i++)occ[y+j][x+i]=q;G.plots.push(q);placed=true;break}}
+      if(placed)break}
+    if(!placed)G.overflow++}
+  for(let y=0;y<G.nr;y++)for(let x=0;x<G.nc;x++)if(!occ[y][x]){const q={park:true,c:x,rw:y,sw:1,sh:1};occ[y][x]=q;G.plots.push(q)}
+  G.plots.forEach(p=>{if(p.outer)return;p.tx=G.ox+p.c*(B+1)+1;p.ty=G.oy+p.rw*(B+1)+1;p.tw=p.sw*(B+1)-1;p.th=p.sh*(B+1)-1;
+    p.door=[p.tx+Math.floor(p.tw/2),p.ty+p.th];p.inside=[p.door[0],p.door[1]-1]});
   G.plots.forEach(p=>{p.x=p.tx*T;p.y=p.ty*T;p.w=p.tw*T;p.h=p.th*T});
   G.byId={};G.plots.forEach(p=>{if(p.r)G.byId[p.r.id]=p});
   const road=new Set();
@@ -203,8 +207,17 @@ function drawPlot(c,L,p){
   const rnd=seeded(hash(p.r?p.r.id:'park'+p.c+p.rw)+3),X=lx=>p.x+lx*T,Y=ly=>p.y+ly*T;
   const plate=p.park?PLATE.park:PLATE[p.r.tier];
   c.fillStyle=shade(plate,-.18);rr(c,p.x-2,p.y-2,p.w+4,p.h+4,5);c.fill();c.fillStyle=plate;rr(c,p.x,p.y,p.w,p.h,4);c.fill();studs(c,p.x,p.y,p.w,p.h,plate);
-  if(p.park){c.fillStyle='#2f8fd8';c.beginPath();c.ellipse(X(p.tw/2),Y(p.th/2),T*1.3,T*1,0,0,7);c.fill();
-    for(let i=0;i<6;i++){const a=i/6*7+rnd(),d=T*(1.9+rnd()*.4);tree(c,X(p.tw/2)+Math.cos(a)*d,Y(p.th/2)+Math.sin(a)*d,T*.42)}return}
+  if(p.park){const v=hash('v'+p.c+'/'+p.rw)%3,mx=X(p.tw/2),my=Y(p.th/2);
+    if(v==0){c.fillStyle='#2f8fd8';c.beginPath();c.ellipse(mx,my,T*1.3,T*1,0,0,7);c.fill();c.strokeStyle='#8fd0ff';c.lineWidth=2;c.beginPath();c.ellipse(mx,my,T*1.3,T*1,0,0,7);c.stroke();
+      for(let i=0;i<6;i++){const a=i/6*7+rnd(),d=T*(1.9+rnd()*.4);tree(c,mx+Math.cos(a)*d,my+Math.sin(a)*d,T*.42)}}
+    else if(v==1){const x=X(.5),y=Y(1),w=(p.tw-1)*T,h=(p.th-2)*T;for(let i=0;i<6;i++){c.fillStyle=i%2?'#4fae3f':'#5fbe4d';c.fillRect(x+i*w/6,y,w/6,h)}
+      c.strokeStyle='#f4f4f0';c.lineWidth=2;c.strokeRect(x,y,w,h);c.beginPath();c.moveTo(x+w/2,y);c.lineTo(x+w/2,y+h);c.stroke();c.beginPath();c.arc(x+w/2,y+h/2,T*.55,0,7);c.stroke();
+      c.strokeRect(x,y+h/2-T*.6,T*.5,T*1.2);c.strokeRect(x+w-T*.5,y+h/2-T*.6,T*.5,T*1.2);tree(c,X(.6),Y(.5),T*.36);tree(c,X(p.tw-.6),Y(p.th-.5),T*.36)}
+    else{c.fillStyle='#d9c9a3';rr(c,X(.5),Y(.5),(p.tw-1)*T,(p.th-1)*T,6);c.fill();studs(c,X(.5),Y(.5),(p.tw-1)*T,(p.th-1)*T,'#d9c9a3');
+      [['#a9adb4',1.15],['#2f8fd8',.9],['#8fd0ff',.45]].forEach(([col,q])=>{c.fillStyle=col;c.beginPath();c.arc(mx,my,T*q,0,7);c.fill()});
+      for(const [dx,dy] of [[-1.7,-1.7],[1.7,-1.7],[-1.7,1.7],[1.7,1.7]])tree(c,mx+dx*T,my+dy*T,T*.38);
+      brick(c,mx-T*.5,Y(.7),T,T*.3,'#7a4a2a',1,false);brick(c,mx-T*.5,Y(p.th-1),T,T*.3,'#7a4a2a',1,false)}
+    return}
   const r=p.r,tier=r.tier,lit=Math.min(.95,.05+r.today/12),roofCol=colOf(r.id);
   p.lights=[];const sky=(x,y,w,h)=>{for(let i=0;i<2;i++)p.lights.push([x+w*(.2+.4*i),y+h*.3,Math.max(3,w*.18),Math.max(3,h*.18)])};
   if(tier=='gross'||tier=='stadt'){
@@ -323,10 +336,11 @@ function frame(ts){
       p.lights.forEach((l,i)=>{if((hash(p.r.id+i)%100)/100>=f)return;c.fillStyle='rgba(255,211,107,.35)';c.fillRect(l[0]-3,l[1]-3,l[2]+6,l[3]+6);c.fillStyle='#ffd36b';c.fillRect(...l)})});
     G.road.forEach(k=>{const [x,y]=k.split(',').map(Number);if(G.road.has((x+1)+','+y)&&G.road.has(x+','+(y+1))){const g=c.createRadialGradient((x+.5)*T,(y+.5)*T,1,(x+.5)*T,(y+.5)*T,T*1.3);g.addColorStop(0,'rgba(255,214,120,.45)');g.addColorStop(1,'rgba(255,214,120,0)');c.fillStyle=g;c.fillRect((x-1)*T,(y-1)*T,3*T,3*T)}});
     G.plots.forEach(p=>{if(p.light){const a=t*1.2;c.fillStyle='rgba(255,236,160,.25)';c.beginPath();c.moveTo(...p.light);c.arc(p.light[0],p.light[1],T*5,a,a+.35);c.fill()}})}
-  // Schilder
-  G.plots.forEach(p=>{if(!p.r)return;const r=p.r;const tag=((r.ci&&r.ci.conclusion=='failure')?' · CI rot':'')+({hot:' · ● aktiv',warm:r.dirty?` · ${r.dirty} offene Änderungen`:' · kürzlich aktiv',cold:''}[act(r)]);
-    sign(c,p.x+4,p.y+4,r.name,TIER[r.tier]+(r.worktrees?` · ${r.worktrees} Worktree${r.worktrees>1?'s':''}`:'')+tag,PLATE[r.tier]);hit.push({x:p.x,y:p.y,w:p.w,h:p.h,kind:'plot',p})});
   drawSatellites(c,t);
+  // Schilder (über den Satelliten, damit sie lesbar bleiben)
+  G.plots.forEach(p=>{if(!p.r)return;const r=p.r,a=act(r);
+    const st=(r.ci&&r.ci.conclusion=='failure')?'CI rot':a=='hot'?'● aktiv':r.dirty?`${r.dirty} offen`:a=='warm'?'kürzlich':r.worktrees?`${r.worktrees} WT`:'';
+    sign(c,p.x+4,p.y+4,r.name,TIER[r.tier]+(st?' · '+st:''),a=='hot'?'#f08a24':PLATE[r.tier],p.w+(p.tw>B?-8:T*1.6));hit.push({x:p.x,y:p.y,w:p.w,h:p.h,kind:'plot',p})});
   requestAnimationFrame(frame)}
 // Aktivität: hot = Sitzung arbeitet/wartet oder Commit < 30 min; warm = offene Änderungen oder Commit < 3 h
 function act(r){const now=Date.now()/1000;if((ST.sessions||[]).some(s=>s.repo==r.id&&s.state!='idle')||now-(r.last_commit||0)<1800)return 'hot';
@@ -337,28 +351,42 @@ function crane(c,x,y,ang,hot,t){const L=T*2.6;c.save();c.translate(x+6,y+6);c.ro
   brick(c,tr-T*.3,T*.25,T*.6,T*.4,PAL[Math.floor(t/7)%PAL.length],1,false);c.restore();
   brick(c,x-T*.3,y-T*.3,T*.6,T*.6,'#f2c230',4,false);if(hot&&t%1<.5){c.fillStyle='#ff9d2e';c.beginPath();c.arc(x,y,T*.14,0,7);c.fill()}}
 function label(c,x,y,txt,col){c.font=`700 ${Math.max(10,T*.4)}px system-ui`;const w=c.measureText(txt).width+12;c.fillStyle='#fffffff0';rr(c,x-w/2,y-T*.3,w,T*.6,6);c.fill();c.fillStyle=col=='#f2c230'?'#7a5a00':col;c.textAlign='center';c.textBaseline='middle';c.fillText(txt,x,y);c.textAlign='left';c.textBaseline='alphabetic'}
-function sign(c,x,y,name,sub,col){const f=Math.max(10,T*.46);c.font=`800 ${f}px system-ui`;const w1=c.measureText(name).width;c.font=`600 ${f*.72}px system-ui`;const w=Math.max(w1,c.measureText(sub).width)+16;
-  c.fillStyle='rgba(0,0,0,.25)';rr(c,x+3,y+3,w,f*2.3,7);c.fill();c.fillStyle='#fff';rr(c,x,y,w,f*2.3,7);c.fill();c.fillStyle=shade(col,-.1);c.fillRect(x,y+f*2.3-4,w,4);
-  c.fillStyle='#1d2433';c.font=`800 ${f}px system-ui`;c.fillText(name,x+8,y+f*1.05);c.fillStyle='#5d6678';c.font=`600 ${f*.72}px system-ui`;c.fillText(sub,x+8,y+f*1.9)}
+function fit(c,txt,max){if(c.measureText(txt).width<=max)return txt;while(txt.length>2&&c.measureText(txt+'…').width>max)txt=txt.slice(0,-1);return txt+'…'}
+function sign(c,x,y,name,sub,col,maxW=1e4){const f=Math.max(11.5,T*.5),fs=Math.max(9.5,f*.76),nf=`800 ${f}px system-ui`,sf=`600 ${fs}px system-ui`;
+  c.font=nf;name=fit(c,name,maxW-16);const w1=c.measureText(name).width;c.font=sf;sub=fit(c,sub,maxW-16);const w=Math.max(w1,c.measureText(sub).width)+16,h=f+fs+11;
+  c.fillStyle='rgba(0,0,0,.25)';rr(c,x+3,y+3,w,h,7);c.fill();c.fillStyle='#fff';rr(c,x,y,w,h,7);c.fill();c.fillStyle=shade(col,-.1);rr(c,x,y+h-4,w,4,[0,0,7,7]);c.fill();
+  c.textBaseline='alphabetic';c.fillStyle='#1d2433';c.font=nf;c.fillText(name,x+8,y+f+2);c.fillStyle='#5d6678';c.font=sf;c.fillText(sub,x+8,y+f+fs+5);return w}
 
 // ---------- Hafen ----------
 function drawHarbor(c,t){
-  const d=ST.docker,qy=G.quayY*T,wy=G.waterY*T;
-  if(!d||(!d.images.length&&!d.containers.length)){sign(c,T*2,qy+T*.3,'Hafen','keine Images gefunden','#a9adb4');ship(c,(cols*.6+Math.sin(t*.2)*4)*T,wy+T*1.6,3,'#d33a2c',0,t);return}
-  if(!d.host)sign(c,T*2,qy+T*.3,'Kai','kein Docker-Host, nur Images','#a9adb4');
-  // Container am Kai: zwei Reihen, Kran-Lücken
-  let i=0;const slots=[];for(let row=0;row<2;row++)for(let x=1;x+2<cols-1;x+=2.3){if(Math.abs(x+1-G.hx)<2.5)continue;slots.push([x,G.quayY+row+.12])}
-  d.containers.slice(0,slots.length).forEach((ct,k)=>{const [x,y]=slots[k],col=colOf(ct.image),run=ct.state=='running';
+  const d=ST.docker,qy=G.quayY*T,wy=G.waterY*T,imgs=d?d.images:[],cts=d?d.containers:[];
+  const sw=sign(c,T,qy+T*.25,'Hafen',!imgs.length&&!cts.length?'keine Images gefunden':`${imgs.length} Images · ${d.host?cts.length+' Container':'kein Docker-Host'}`,'#a9adb4');
+  // Container am Kai
+  const slots=[];for(let row=0;row<2;row++)for(let x=(T+sw)/T+1;x+2<cols-1;x+=2.3){if(Math.abs(x+1-G.hx)<2.5)continue;slots.push([x,G.quayY+row+.12])}
+  cts.slice(0,slots.length).forEach((ct,k)=>{const [x,y]=slots[k],col=colOf(ct.image),run=ct.state=='running';
     c.globalAlpha=run?1:.45;brick(c,x*T,y*T,2*T,T*.76,col,run?2:1,false);c.fillStyle=shade(col,-.22);for(let j=1;j<6;j++)c.fillRect(x*T+j*T/3,y*T+3,1.5,T*.76-6);c.globalAlpha=1;
     hit.push({x:x*T,y:y*T,w:2*T,h:T*.76,kind:'ct',d:ct})});
-  // Kräne
-  for(let x=6;x<cols-4;x+=14){c.strokeStyle='#f2c230';c.lineWidth=4;c.strokeRect(x*T,qy-T*.2,T*1.4,T*3.6);c.beginPath();c.moveTo(x*T,qy+T*1.6);c.lineTo(x*T+T*1.4,qy+T*1.6);c.stroke();
-    const tr=T*1.2;c.fillStyle='#2b2b2b';c.fillRect(x*T+T*.3,qy+tr,T*.8,T*.4)}
-  // Schiffe = Images
-  let sx=T*2;d.images.slice(0,12).forEach((im,k)=>{const mb=parseSize(im.size),len=Math.max(3,Math.min(8,Math.round(3+Math.log2(1+mb/40))));
-    if(sx+len*T>cols*T-T)return;const y=wy+T*(1.3+(k%2)*1.4)+Math.sin(t+k)*1.5;ship(c,sx,y,len,colOf(im.repo),Math.min(len-2,Math.ceil(mb/150)),t);
-    hit.push({x:sx,y:y-T*.6,w:len*T,h:T*1.2,kind:'img',d:im});label(c,sx+len*T/2,y+T*.95,`${im.repo}:${im.tag}${im.size?' · '+im.size:''}`,'#1d2433');sx+=len*T+T*1.2});
+  // Schiffe = Images, eine Reihe am Kai; je Liegeplatz ein Portalkran, Schild darunter
+  const lf=`700 ${Math.max(10.5,T*.42)}px system-ui`;let sx=T+sw+T*1.5;const berths=[];
+  imgs.slice(0,12).forEach((im,k)=>{const mb=parseSize(im.size),len=Math.max(3,Math.min(8,Math.round(3+Math.log2(1+mb/40))));
+    const txt=`${im.repo}:${im.tag}${im.size?' · '+im.size:''}`;c.font=lf;const slot=Math.max(len*T,c.measureText(txt).width+12)+T;
+    if(sx+slot>cols*T-T)return;const mx=sx+slot/2,y=wy+T*1.2+Math.sin(t+k)*1.2;
+    ship(c,mx-len*T/2,y,len,colOf(im.repo),Math.min(len-2,Math.max(1,Math.ceil(mb/15))),t);
+    hit.push({x:mx-len*T/2,y:y-T*.6,w:len*T,h:T*1.2,kind:'img',d:im});berths.push({x:mx,y,txt});sx+=slot});
+  berths.forEach(b=>harborCrane(c,b.x-T*.2,qy,t));
+  berths.forEach(b=>label(c,b.x,b.y+T*1.25,b.txt,'#1d2433'));
 }
+// Portalkran von oben: Fahrwerk auf dem Kai, Ausleger über das Wasser, rotes Maschinenhaus
+function harborCrane(c,x,qy,t){const w=T*1.7,ol='#6b4e00',bl=T*3.3;
+  c.fillStyle='rgba(0,0,0,.25)';c.fillRect(x-w/2+5,qy+T*.25+5,w,T*1.5);c.fillRect(x-T*.24+5,qy+T*.05+5,T*.48,bl);
+  c.lineWidth=1.5;c.strokeStyle=ol;
+  const bar=(bx,by,bw,bh,col)=>{c.fillStyle=col;c.fillRect(bx,by,bw,bh);c.strokeRect(bx,by,bw,bh)};
+  bar(x-w/2,qy+T*.25,T*.3,T*1.5,'#e0a81c');bar(x+w/2-T*.3,qy+T*.25,T*.3,T*1.5,'#e0a81c');
+  bar(x-w/2,qy+T*.25,w,T*.3,'#e0a81c');bar(x-w/2,qy+T*1.45,w,T*.3,'#e0a81c');
+  bar(x-T*.24,qy+T*.05,T*.48,bl,'#f2c230');
+  c.beginPath();for(let k=0;k<bl-T*.3;k+=T*.3){c.moveTo(x-T*.24,qy+T*.05+k);c.lineTo(x+T*.24,qy+T*.05+k+T*.3)}c.stroke();
+  brick(c,x-T*.5,qy+T*.62,T,T*.72,'#d33a2c',3,false);stud(c,x,qy+T*.98,T*.16,'#d33a2c');
+  c.fillStyle='#2b2b2b';c.fillRect(x-T*.34,qy+T*2.75,T*.68,T*.34);c.fillStyle='#f4f4f0';c.fillRect(x-T*.34,qy+T*3.2,T*.68,T*.12)}
 function parseSize(s){const m=/([\d.]+)\s*([kMG]?B)/.exec(s||'');if(!m)return 50;return +m[1]*({kB:.001,MB:1,GB:1000}[m[2]]||1e-6)}
 function ship(c,x,y,len,col,boxes,t){const l=len*T,w=T*1.1;c.fillStyle='rgba(0,0,0,.2)';c.beginPath();c.moveTo(x+4,y-w/2+4);c.lineTo(x+l-w*.6+4,y-w/2+4);c.lineTo(x+l+4,y+4);c.lineTo(x+l-w*.6+4,y+w/2+4);c.lineTo(x+4,y+w/2+4);c.fill();
   c.fillStyle='#2b2b2b';c.beginPath();c.moveTo(x,y-w/2);c.lineTo(x+l-w*.6,y-w/2);c.lineTo(x+l,y);c.lineTo(x+l-w*.6,y+w/2);c.lineTo(x,y+w/2);c.closePath();c.fill();
