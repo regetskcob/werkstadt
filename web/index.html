@@ -336,11 +336,11 @@ function frame(ts){
       p.lights.forEach((l,i)=>{if((hash(p.r.id+i)%100)/100>=f)return;c.fillStyle='rgba(255,211,107,.35)';c.fillRect(l[0]-3,l[1]-3,l[2]+6,l[3]+6);c.fillStyle='#ffd36b';c.fillRect(...l)})});
     G.road.forEach(k=>{const [x,y]=k.split(',').map(Number);if(G.road.has((x+1)+','+y)&&G.road.has(x+','+(y+1))){const g=c.createRadialGradient((x+.5)*T,(y+.5)*T,1,(x+.5)*T,(y+.5)*T,T*1.3);g.addColorStop(0,'rgba(255,214,120,.45)');g.addColorStop(1,'rgba(255,214,120,0)');c.fillStyle=g;c.fillRect((x-1)*T,(y-1)*T,3*T,3*T)}});
     G.plots.forEach(p=>{if(p.light){const a=t*1.2;c.fillStyle='rgba(255,236,160,.25)';c.beginPath();c.moveTo(...p.light);c.arc(p.light[0],p.light[1],T*5,a,a+.35);c.fill()}})}
-  drawSatellites(c,t);
-  // Schilder (über den Satelliten, damit sie lesbar bleiben)
+  // Schilder
   G.plots.forEach(p=>{if(!p.r)return;const r=p.r,a=act(r);
     const st=(r.ci&&r.ci.conclusion=='failure')?'CI rot':a=='hot'?'● aktiv':r.dirty?`${r.dirty} offen`:a=='warm'?'kürzlich':r.worktrees?`${r.worktrees} WT`:'';
     sign(c,p.x+4,p.y+4,r.name,TIER[r.tier]+(st?' · '+st:''),a=='hot'?'#f08a24':PLATE[r.tier],p.w+(p.tw>B?-8:T*1.6));hit.push({x:p.x,y:p.y,w:p.w,h:p.h,kind:'plot',p})});
+  drawSatellites(c,t); // über allem
   requestAnimationFrame(frame)}
 // Aktivität: hot = Sitzung arbeitet/wartet oder Commit < 30 min; warm = offene Änderungen oder Commit < 3 h
 function act(r){const now=Date.now()/1000;if((ST.sessions||[]).some(s=>s.repo==r.id&&s.state!='idle')||now-(r.last_commit||0)<1800)return 'hot';
