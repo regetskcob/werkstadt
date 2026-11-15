@@ -16,6 +16,6 @@
     ["gemarkung", "werkbank"],
     ["jagdaufseher", "werkbank"]
   ],
-  "ci_poll_seconds": 180,
+  "ci_poll_seconds": 90,
   "git_poll_seconds": 60
 }

@@ -18,6 +18,8 @@ _last_waiting = None
 LOCK = threading.Lock()
 STATE = {"repos": [], "links": [], "releases": [], "sessions": [], "docker": None, "updated": None}
 SESSIONS = {}  # session_id -> dict
+EVENTS = []    # neue Commits: {"id","repo","from","msg","at"}
+SEEN = {}      # repo -> Zeitpunkt des letzten Scans (unix)
 CI = {}        # repo name -> {"status","conclusion","name","at"}
 REPO_CACHE = {}  # cwd -> repo name
 
@@ -90,10 +92,47 @@ def scan_git():
         # Verkehr = Commits im Ziel der letzten 30 Tage, verteilt auf alle Zubringer
         share = sum(1 for _, t in pairs if t == b)
         links.append([a, b, round(by[b]["commits"] / share), 0.5 if by[b]["tier"] == "oss" else 0])
+    scan_commits(data, by)
     rel = sorted((r["release"] for r in data if r["release"] and r["release"]["age_days"] <= 14),
                  key=lambda x: x["age_days"])[:8]
     with LOCK:
         STATE.update(repos=data, links=links, releases=rel)
+
+
+def scan_commits(data, by):
+    """Neue Commits seit dem letzten Scan als Ereignisse. Beim Start: die letzten 30 Minuten.
+
+    Herkunft bei Kernen: der Zubringer, dessen Name im Commit-Text steht; sonst bei genau einem
+    Zubringer dieser; sonst der Zubringer mit dem jüngsten eigenen Commit in den 3 h davor."""
+    now = time.time()
+    feeders = {}
+    for a, b in CFG["links"]:
+        feeders.setdefault(b, []).append(a)
+    last_commit = {}
+    for r in data:
+        ts = git(r["path"], "log", "--all", "-1", "--format=%ct")
+        last_commit[r["id"]] = int(ts) if ts else 0
+    for r in data:
+        since = SEEN.get(r["id"], now - 1800)
+        SEEN[r["id"]] = now
+        out = git(r["path"], "log", "--all", f"--since={int(since)}", "--format=%H|%ct|%s")
+        for line in out.splitlines()[:30]:
+            sha, ts, msg = line.split("|", 2)
+            if any(e["id"] == sha for e in EVENTS):
+                continue
+            src = None
+            cands = [f for f in feeders.get(r["id"], []) if f in by]
+            low = msg.lower()
+            for f in cands:
+                if f.lower() in low:
+                    src = f
+            if not src and len(cands) == 1:
+                src = cands[0]
+            if not src and cands:
+                recent = [(last_commit.get(f, 0), f) for f in cands if int(ts) - last_commit.get(f, 0) < 3 * 3600]
+                src = max(recent)[1] if recent else None
+            EVENTS.append({"id": sha, "repo": r["id"], "from": src, "msg": msg[:80], "at": int(ts)})
+    EVENTS[:] = [e for e in EVENTS if now - e["at"] < 6 * 3600][-200:]
 
 
 def scan_ci():
@@ -289,7 +328,7 @@ def snapshot():
                 "docker": {"containers": (STATE["docker"] or {}).get("containers", []),
                            "images": STATE.get("images", []) + (STATE["docker"] or {}).get("images", []),
                            "host": STATE["docker"] is not None},
-                "sessions": sess, "updated": datetime.now(timezone.utc).isoformat()}
+                "sessions": sess, "events": list(EVENTS), "updated": datetime.now(timezone.utc).isoformat()}
 
 
 def loop(fn, every):

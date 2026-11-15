@@ -11,6 +11,8 @@ canvas{display:block;width:100vw;height:100vh}
 #bar button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:7px 12px;background:#fffffff0;color:#222;box-shadow:0 2px 0 #0003;cursor:pointer}
 #bar button.on{background:#f2c230}
 #card,#legend{position:fixed;left:12px;bottom:12px;max-width:340px;background:#fffffff5;border-radius:14px;padding:12px 14px;box-shadow:0 3px 0 #0003,0 8px 24px #0002;color:#222;display:none}
+#ticker{position:fixed;right:12px;bottom:12px;max-width:380px;background:#fffffff0;border-radius:14px;padding:10px 12px;box-shadow:0 3px 0 #0003;color:#222;display:none;font-size:12px}
+#ticker div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #legend{left:auto;right:12px;top:56px;bottom:auto;max-height:calc(100vh - 80px);overflow:auto;width:320px}
 #card b,#legend b{font-size:14px}
 #card .k,#legend .k{color:#666}
@@ -24,7 +26,7 @@ body.tv #bar,body.tv #legend{display:none!important}
 <canvas id="c"></canvas>
 <div id="status">Werkstadt · lädt …</div>
 <div id="bar"><button id="bAuto" class="on">Auto</button><button id="bDay">Tag</button><button id="bNight">Nacht</button><button id="bLeg">?</button></div>
-<div id="card"></div>
+<div id="card"></div><div id="ticker"></div>
 <div id="legend">
  <b>Was du siehst</b>
  <div><i style="background:#b8bcc4"></i><b>Großstadt</b> <span class="k">ab 1.000 Dateien oder 500 Commits/Monat, nimmt 2×2 Blöcke ein</span></div>
@@ -33,8 +35,8 @@ body.tv #bar,body.tv #legend{display:none!important}
  <div><i style="background:#8fd6cc"></i><b>Open-Source-Kern</b> <span class="k">Leuchtturm, liegt nah am Hafen</span></div>
  <div><i style="background:#8c8f96"></i><b>Werk</b> <span class="k">gemeinsamer Standard, Fabrik mit Schornstein</span></div>
  <div><i style="background:#f08a24"></i><b>Baustelle</b> <span class="k">offene Worktrees, Zahl am Kran</span></div>
- <div><i style="background:#2a6fd6"></i><b>Autos</b> <span class="k">Commits, die in einen Kern fließen; Farbe = Herkunft, Lkw = großer Sync</span></div>
- <div><i style="background:#f2c230"></i><b>Züge</b> <span class="k">laufende CI fährt im Kreis, rote CI steht auf dem Abstellgleis</span></div>
+ <div><i style="background:#2a6fd6"></i><b>Autos</b> <span class="k">jeder neue Commit genau eine Fahrt: vom Zubringer zum Kern, sonst eine Runde um die eigene Stadt; Farbe = Herkunft</span></div>
+ <div><i style="background:#f2c230"></i><b>Züge</b> <span class="k">laufende CI fährt im Kreis, rote CI steht auf dem Abstellgleis; Pendelzüge fahren nur bei Commits der letzten 10 min</span></div>
  <div><i style="background:#5f6b82"></i><b>Unwetter</b> <span class="k">nur über Städten mit roter CI</span></div>
  <div><i style="background:#f2f2ee;border:1px solid #ccc"></i><b>Figuren</b> <span class="k">Claude-Sitzungen: blau arbeitet, orange „!“ wartet auf dich, grau schläft</span></div>
  <div><i style="background:#d33a2c"></i><b>Hafen</b> <span class="k">Container am Kai = Docker-Container, Schiffe = Images</span></div>
@@ -275,17 +277,20 @@ function frame(ts){
   c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=2;for(let i=0;i<40;i++){const wy=(G.waterY+.6+(i%4)*.9)*T,wx=((i*137+t*18*(1+(i%3)*.3))%(cols*T+60))-30;if(wy>rows*T-4)continue;c.beginPath();c.moveTo(wx,wy);c.quadraticCurveTo(wx+8,wy-4,wx+16,wy);c.stroke()}
   drawHarbor(c,t);
   // Rauch
-  G.plots.forEach(p=>{if(p.chimney)for(let i=0;i<4;i++){const k=((t*.5+i/4)%1);c.fillStyle=`rgba(235,238,243,${.75*(1-k)})`;c.beginPath();c.arc(p.chimney[0]+k*T*1.6,p.chimney[1]-k*T*1.2,T*(.2+k*.45),0,7);c.fill()}});
-  // Autos
-  for(const r of G.routes){const k=Math.max(1,Math.min(8,Math.round(r.n/4)));for(let i=0;i<k;i++){const s=((t*T*1.6+i*r.len/k+hash(r.a+r.b))%r.len);const [x,y,a]=along(r.pts,s);
-    car(c,x,y,a,r.col,r.truck&&i%2==0);if(night){c.fillStyle='rgba(255,243,196,.9)';c.beginPath();c.arc(x+Math.cos(a)*T*.35,y+Math.sin(a)*T*.35,2,0,7);c.fill()}}}
+  G.plots.forEach(p=>{if(p.chimney&&p.r.today>0)for(let i=0;i<4;i++){const k=((t*.5+i/4)%1);c.fillStyle=`rgba(235,238,243,${.75*(1-k)})`;c.beginPath();c.arc(p.chimney[0]+k*T*1.6,p.chimney[1]-k*T*1.2,T*(.2+k*.45),0,7);c.fill()}});
+  // Autos: je echter Commit genau eine Fahrt (Zubringer -> Kern, sonst eine Runde um den eigenen Block)
+  const now=Date.now()/1000;
+  for(const k in CARS){const cr=CARS[k];const e=now-cr.start;if(e<0)continue;const s_=e*T*3;if(s_>cr.len){delete CARS[k];continue}
+    const [x,y,a]=along(cr.pts,s_);car(c,x,y,a,cr.col,cr.truck);
+    if(night){c.fillStyle='rgba(255,243,196,.9)';c.beginPath();c.arc(x+Math.cos(a)*T*.35,y+Math.sin(a)*T*.35,2,0,7);c.fill()}}
   // Züge
   const trains=[];visibleRepos().forEach(r=>{if(r.ci&&(r.ci.status=='in_progress'||r.ci.status=='queued'))trains.push({r,move:true});else if(r.ci&&r.ci.conclusion=='failure')trains.push({r,move:false})});
-  const moving=trains.filter(x=>x.move);if(!moving.length)moving.push({r:null,move:true});
+  const moving=trains.filter(x=>x.move);
+  if(!moving.length){const sx=G.station.x+T*1.5,sy=G.station.y-T*.55+T*.5;wagon(c,(G.rail.x0+G.rail.x1)/2-T*6,G.rail.y1,Math.PI,'#9a9da3',true,false)}
   moving.forEach((tr,i)=>{const s0=t*T*2.2+i*G.railLen/moving.length;const col=tr.r?colOf(tr.r.id):'#9a9da3';
     for(let w=3;w>=0;w--){const [x,y,a]=railPos(s0-w*T*1.6);wagon(c,x,y,a,w?shade(col,.15):col,!w,night)}
     if(tr.r){const [x,y]=railPos(s0);label(c,x,y-T,tr.r.name+' · CI läuft','#f2c230')}});
-  G.spurs.forEach((sp,i)=>{const k=(Math.sin(t*.35+i*1.7)+1)/2,hor=sp.y0==sp.y1,L=sp.len-T*1.8;const f=v=>v;
+  G.spurs.forEach((sp,i)=>{const busy=(ST.events||[]).some(e=>(e.repo==sp.p.r.id||e.from==sp.p.r.id)&&now-e.at<600);const k=busy?(Math.sin(t*.35+i*1.7)+1)/2:0,hor=sp.y0==sp.y1,L=sp.len-T*1.8;const f=v=>v;
     const ax=sp.x0+(sp.x1-sp.x0)*(T*.9+k*L)/sp.len,ay=sp.y0+(sp.y1-sp.y0)*(T*.9+k*L)/sp.len,ang=hor?0:Math.PI/2;
     const dx=hor?Math.sign(sp.x1-sp.x0)*T*1.6:0,dy=hor?0:Math.sign(sp.y1-sp.y0)*T*1.6;
     wagon(c,ax,ay,ang,sp.col,true,night);wagon(c,ax-dx,ay-dy,ang,shade(sp.col,.2),false)});
@@ -335,7 +340,7 @@ function drawHarbor(c,t){
     hit.push({x:x*T,y:y*T,w:2*T,h:T*.76,kind:'ct',d:ct})});
   // Kräne
   for(let x=6;x<cols-4;x+=14){c.strokeStyle='#f2c230';c.lineWidth=4;c.strokeRect(x*T,qy-T*.2,T*1.4,T*3.6);c.beginPath();c.moveTo(x*T,qy+T*1.6);c.lineTo(x*T+T*1.4,qy+T*1.6);c.stroke();
-    const tr=(Math.sin(t*.5+x)*.5+.5)*T*2.6;c.fillStyle='#2b2b2b';c.fillRect(x*T+T*.3,qy+tr,T*.8,T*.4)}
+    const tr=T*1.2;c.fillStyle='#2b2b2b';c.fillRect(x*T+T*.3,qy+tr,T*.8,T*.4)}
   // Schiffe = Images
   let sx=T*2;d.images.slice(0,12).forEach((im,k)=>{const mb=parseSize(im.size),len=Math.max(3,Math.min(8,Math.round(3+Math.log2(1+mb/40))));
     if(sx+len*T>cols*T-T)return;const y=wy+T*(1.3+(k%2)*1.4)+Math.sin(t+k)*1.5;ship(c,sx,y,len,colOf(im.repo),Math.min(len-2,Math.ceil(mb/150)),t);
@@ -370,9 +375,22 @@ document.getElementById('bAuto').onclick=()=>setMode('auto');document.getElement
 document.getElementById('bLeg').onclick=()=>{const l=document.getElementById('legend');l.style.display=l.style.display=='block'?'none':'block'};
 addEventListener('resize',()=>{if(ST)layout()});
 
+const CARS={},SEEN_EV=new Set();let firstPoll=true;
+function perimRoute(p){const o=T*.5+T*.22,x=p.x-o,y=p.y-o,w=p.w+2*o,h=p.h+2*o;const pts=[[x,y+h],[x+w,y+h],[x+w,y],[x,y],[x,y+h]];return pts}
+function ingest(evs){const now=Date.now()/1000;let delay=0;const ord=[...evs].sort((a,b)=>a.at-b.at);
+  for(const e of ord){if(SEEN_EV.has(e.id))continue;SEEN_EV.add(e.id);if(now-e.at>1800)continue;
+    const dst=G.byId[e.repo];if(!dst)continue;let pts=null,truck=false;
+    if(e.from){const r=G.routes.find(r=>r.a==e.from&&r.b==e.repo);if(r){pts=r.pts;truck=dst.r.tier=='oss'}}
+    if(!pts)pts=perimRoute(dst);
+    CARS[e.id]={pts,len:polyLen(pts),col:colOf(e.from||e.repo),truck,start:now+delay};delay+=1.2}
+  renderTicker()}
+function renderTicker(){const el=document.getElementById('ticker');const ev=[...(ST.events||[])].sort((a,b)=>b.at-a.at).slice(0,5);
+  el.style.display=ev.length?'block':'none';
+  el.innerHTML='<b>Letzte Commits</b>'+ev.map(e=>`<div><span class="k">${new Date(e.at*1000).toLocaleTimeString('de',{hour:'2-digit',minute:'2-digit'})}</span> ${e.from?e.from+' → ':''}<b>${e.repo}</b> ${e.msg.replace(/</g,'&lt;')}</div>`).join('')}
 async function poll(){const s=document.getElementById('status');try{const st=await (await fetch('/api/state',{cache:'no-store'})).json();
   const key=JSON.stringify([st.repos.map(r=>[r.id,r.tier,r.worktrees,r.today>0]),st.links]);ST=st;
   if(key!=lastKey){lastKey=key;layout()}
+  ingest(st.events||[]);
   s.textContent='Werkstadt · '+new Date(st.updated).toLocaleTimeString('de',{hour:'2-digit',minute:'2-digit'})+(G.overflow?` · ${G.overflow} weitere Repos ohne Platz`:'')}
   catch(e){s.textContent='Werkstadt · Collector nicht erreichbar'}}
 poll();setInterval(poll,5000);requestAnimationFrame(frame);

@@ -43,7 +43,7 @@ The collector calls `curl` for this because macOS blocks Python under launchd fr
 | Repo, by files and commits (30 d) | metropolis / town inside the rail ring, villages and OSS cores outside, linked by branch line and country road |
 | Open-source core (`oss`) | harbour village with lighthouse |
 | Shared standard (`werk`) | factory |
-| Commits into a linked core | cars and trucks on the road |
+| Each new commit (last 30 min on load, then live) | one car trip: feeder → core, otherwise one lap around its own town; ticker bottom right |
 | Session working / waiting / idle | blue figure / orange "!" / grey "z" |
 | Subagents | small figures |
 | Releases ≤ 14 days | satellites |
