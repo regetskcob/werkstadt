@@ -79,7 +79,7 @@ function layout(){
   const cap=(nc,nr)=>{const gw=nc*(B+1)+1,gh=nr*(B+1)+1;return 2*(Math.floor((gh-B)/(B+2))+1)+Math.floor((gw-B)/(B+2))+1};
   let best=null;
   for(let nc=2;nc<=10;nc++)for(let nr=2;nr<=6;nr++){const over=Math.max(0,outer.length-cap(nc,nr));if(nc*nr<need+over)continue;
-    const gw=nc*(B+1)+1,gh=nr*(B+1)+1,t=Math.min(34,Math.floor(W/(gw+2*(B+6))),Math.floor(H/(gh+B+6+9)));
+    const gw=nc*(B+1)+1,gh=nr*(B+1)+1,t=Math.min(34,Math.floor(W/(gw+2*(B+7))),Math.floor(H/(gh+B+6+9)));
     const waste=nc*nr-need-over,score=t*(1-.04*waste);if(!best||score>best.score)best={t,nc,nr,score}}
   if(!best)best={t:10,nc:Math.max(2,Math.floor((W/10-2*(B+6)-1)/(B+1))),nr:Math.max(2,Math.floor((H/10-(B+6)-9)/(B+1)))};
   T=Math.max(10,best.t);G.nc=best.nc;G.nr=best.nr;cols=Math.floor(W/T);rows=Math.floor(H/T);
@@ -353,7 +353,7 @@ function crane(c,x,y,ang,hot,t){const L=T*2.6;c.save();c.translate(x+6,y+6);c.ro
 function label(c,x,y,txt,col){c.font=`700 ${Math.max(10,T*.4)}px system-ui`;const w=c.measureText(txt).width+12;c.fillStyle='#fffffff0';rr(c,x-w/2,y-T*.3,w,T*.6,6);c.fill();c.fillStyle=col=='#f2c230'?'#7a5a00':col;c.textAlign='center';c.textBaseline='middle';c.fillText(txt,x,y);c.textAlign='left';c.textBaseline='alphabetic'}
 function fit(c,txt,max){if(c.measureText(txt).width<=max)return txt;while(txt.length>2&&c.measureText(txt+'…').width>max)txt=txt.slice(0,-1);return txt+'…'}
 function sign(c,x,y,name,sub,col,maxW=1e4){const f=Math.max(11.5,T*.5),fs=Math.max(9.5,f*.76),nf=`800 ${f}px system-ui`,sf=`600 ${fs}px system-ui`;
-  c.font=nf;name=fit(c,name,maxW-16);const w1=c.measureText(name).width;c.font=sf;sub=fit(c,sub,maxW-16);const w=Math.max(w1,c.measureText(sub).width)+16,h=f+fs+11;
+  c.font=nf;name=fit(c,name,maxW-16);const w1=c.measureText(name).width;c.font=sf;sub=fit(c,sub,maxW-16);const w=Math.max(w1,c.measureText(sub).width)+16,h=f+fs+11;x=Math.max(4,Math.min(x,cols*T-w-6));
   c.fillStyle='rgba(0,0,0,.25)';rr(c,x+3,y+3,w,h,7);c.fill();c.fillStyle='#fff';rr(c,x,y,w,h,7);c.fill();c.fillStyle=shade(col,-.1);rr(c,x,y+h-4,w,4,[0,0,7,7]);c.fill();
   c.textBaseline='alphabetic';c.fillStyle='#1d2433';c.font=nf;c.fillText(name,x+8,y+f+2);c.fillStyle='#5d6678';c.font=sf;c.fillText(sub,x+8,y+f+fs+5);return w}
 
